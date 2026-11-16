@@ -336,5 +336,57 @@
     "uploader_id": null,
     "created_at": "2026-10-18T06:41:23.595578+00:00",
     "section_id": "c3b4770e-9266-429e-8ab1-b7ee825e294b"
+  },
+  {
+    "id": "89c972bf-780b-4b4e-ba3e-38c6941de51e",
+    "course_id": "33333333-3333-3333-3333-333333333333",
+    "lesson_id": null,
+    "title": "Microprocessor and CA MCQ Note",
+    "description": "Reference material & lecture document: Microprocessor and CA MCQ Note.pdf",
+    "resource_type": "pdf",
+    "file_url": "/api/storage/files/courses/Complexity_IT_AD_ICT/Microprocessor and CA/MPCA Note/Microprocessor and CA MCQ Note.pdf",
+    "file_size": "1.2 MB",
+    "uploader_id": null,
+    "created_at": "2026-11-16T07:22:24.401936+00:00",
+    "section_id": "52d4fc0a-a507-4390-b08b-4bccb52e7c1b"
+  },
+  {
+    "id": "079bf835-9f76-4fe2-885a-758d263a1aa7",
+    "course_id": "33333333-3333-3333-3333-333333333333",
+    "lesson_id": null,
+    "title": "Microprocessor and CA Written Note",
+    "description": "Reference material & lecture document: Microprocessor and CA Written Note.pdf",
+    "resource_type": "pdf",
+    "file_url": "/api/storage/files/courses/Complexity_IT_AD_ICT/Microprocessor and CA/MPCA Note/Microprocessor and CA written.pdf",
+    "file_size": "5.4 MB",
+    "uploader_id": null,
+    "created_at": "2026-11-16T07:22:24.401936+00:00",
+    "section_id": "52d4fc0a-a507-4390-b08b-4bccb52e7c1b"
+  },
+  {
+    "id": "3900d16e-9e8f-4d7c-a205-3d20e1b2cb6b",
+    "course_id": "33333333-3333-3333-3333-333333333333",
+    "lesson_id": null,
+    "title": "Security MCQ Note",
+    "description": "Reference material & lecture document: Security MCQ Note.pdf",
+    "resource_type": "pdf",
+    "file_url": "/api/storage/files/courses/Complexity_IT_AD_ICT/Security/Security Note/Security  MCQ Note.pdf",
+    "file_size": "1.1 MB",
+    "uploader_id": null,
+    "created_at": "2026-11-16T07:22:24.401936+00:00",
+    "section_id": "2c3c95c8-32d1-4eed-bfca-777717f4d620"
+  },
+  {
+    "id": "f06b400b-6b31-4e07-9f69-82e54b176664",
+    "course_id": "33333333-3333-3333-3333-333333333333",
+    "lesson_id": null,
+    "title": "Top Most 100 Written Questions from OOP & Java",
+    "description": "Reference material & lecture document: Top_Most_100_Wriiten_Question_From_oop_java.pdf",
+    "resource_type": "pdf",
+    "file_url": "/api/storage/files/courses/Complexity_IT_AD_ICT/OOP/OOP_NOTE/Top_Most_100_Wriiten_Question_From_oop_java.pdf",
+    "file_size": "8.9 MB",
+    "uploader_id": null,
+    "created_at": "2026-11-16T07:22:24.401936+00:00",
+    "section_id": "e3d48951-8729-4b68-8092-2b622da4e320"
   }
 ]

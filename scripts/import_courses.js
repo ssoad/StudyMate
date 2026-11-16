@@ -109,6 +109,30 @@ const MODULE_CONFIGS = [
       'OOP-06': 'Lecture 06: Multithreading & Concurrency in Java',
     },
   },
+  {
+    folder: 'Microprocessor and CA',
+    sectionTitle: 'Module 8: Microprocessor & Computer Architecture (MPCA)',
+    orderIndex: 7,
+    lessonTitles: {
+      'MPCA-01': 'Lecture 01: 8086 Microprocessor Architecture & Bus Organization',
+      'MPCA-02': 'Lecture 02: Register Organization, Flag Register & Addressing Modes',
+      'MPCA-03': 'Lecture 03: 8086 Instruction Set Architecture & Data Operations',
+      'MPCA-04': 'Lecture 04: Assembly Language Programming & Control Flow',
+      'MPCA-05': 'Lecture 05: Microprocessor Interrupts, IVT & Control Word Registers',
+      'MPCA-06': 'Lecture 06: Memory Interfacing, Cache Systems & Pipelining',
+      'MPCA-07': 'Lecture 07: I/O Interfacing, DMA Controller (8237) & Multi-Core Systems',
+    },
+  },
+  {
+    folder: 'Security',
+    sectionTitle: 'Module 9: Cyber & Network Security',
+    orderIndex: 8,
+    lessonTitles: {
+      'Security-01': 'Lecture 01: Information Security Principles, CIA Triad & Threat Models',
+      'Security-02': 'Lecture 02: Cryptography: Symmetric & Asymmetric Ciphers, Hashing & RSA',
+      'Security-03': 'Lecture 03: Network Security: Firewalls, IDS/IPS, SSL/TLS & Cyber Defense',
+    },
+  },
 ];
 
 function formatSize(bytes) {
@@ -226,10 +250,10 @@ function buildCourseData() {
           const serverFileUrl = `/api/storage/files/courses/Complexity_IT_AD_ICT/${relPath.split(path.sep).join('/')}`;
 
           if (ext === '.mp4') {
-            // Find lesson key (e.g. C-01, DS-04, DBMS-02)
+            // Find lesson key (e.g. C-01, DS-04, DBMS-02, MPCA-01, Security-01)
             let lessonKey = '';
             for (const key of Object.keys(mod.lessonTitles)) {
-              if (item.includes(key)) {
+              if (item.includes(key) || relPath.includes(key)) {
                 lessonKey = key;
                 break;
               }
@@ -247,6 +271,7 @@ function buildCourseData() {
               order_index: 0,
               is_preview: mod.orderIndex === 0 && modLessons.length === 0,
               itemSort: item,
+              lessonKey: lessonKey,
             });
           } else if (ext === '.pdf' || ext === '.png' || ext === '.jpg') {
             modResources.push({
@@ -266,10 +291,28 @@ function buildCourseData() {
 
     walk(sectionPath);
 
-    // Sort lessons naturally
-    modLessons.sort((a, b) => naturalSort(a.itemSort, b.itemSort));
+    // Sort lessons by lessonKey and date
+    modLessons.sort((a, b) => {
+      if (a.lessonKey && b.lessonKey) {
+        const cmp = naturalSort(a.lessonKey, b.lessonKey);
+        if (cmp !== 0) return cmp;
+      }
+      const dateA = (a.itemSort.match(/\((\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+      const dateB = (b.itemSort.match(/\((\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+      if (dateA && dateB && dateA !== dateB) return dateA.localeCompare(dateB);
+      return naturalSort(a.itemSort, b.itemSort);
+    });
+
+    const keyCounts = {};
+    for (const l of modLessons) if (l.lessonKey) keyCounts[l.lessonKey] = (keyCounts[l.lessonKey] || 0) + 1;
+    const keyIndexes = {};
     modLessons.forEach((l, idx) => {
       l.order_index = idx;
+      if (l.lessonKey && keyCounts[l.lessonKey] > 1) {
+        keyIndexes[l.lessonKey] = (keyIndexes[l.lessonKey] || 0) + 1;
+        l.title = `${l.title} (Part ${keyIndexes[l.lessonKey]})`;
+        l.description = `Lecture video for ${l.title}. Hosted locally in high-definition.`;
+      }
       lessons.push(l);
     });
 
