@@ -38,6 +38,7 @@ import type {
   PrepSubject,
   PrepSyllabusChapter,
 } from '../types/prep';
+import { UpgradeBanner } from '../components/PremiumGate';
 
 type LibraryTab = 'learn' | 'bb-ad-ict' | 'syllabus';
 type ReaderMode = 'in-depth' | 'core' | 'revision' | 'questions';
@@ -1388,6 +1389,8 @@ export function PrepLibrary() {
           </div>
         </div>
       </section>
+
+      <UpgradeBanner feature={activeTab === 'syllabus' ? 'mcq_bank' : 'library'} />
 
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

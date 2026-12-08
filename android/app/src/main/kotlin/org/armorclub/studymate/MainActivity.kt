@@ -28,6 +28,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import org.armorclub.studymate.data.repository.AuthRepository
+import org.armorclub.studymate.ui.components.PremiumSheetsHost
+import org.armorclub.studymate.data.repository.AccessRepository
 import org.armorclub.studymate.data.repository.CourseRepository
 import org.armorclub.studymate.data.repository.EnrollmentRepository
 import org.armorclub.studymate.data.repository.NotesRepository
@@ -50,6 +52,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var prepRepository: PrepRepository
     private lateinit var playerManager: PlayerManager
     private lateinit var themeRepository: ThemeRepository
+    private lateinit var accessRepository: AccessRepository
 
     private var initialCourseId by mutableStateOf<String?>(null)
     private var initialLessonId by mutableStateOf<String?>(null)
@@ -63,6 +66,7 @@ class MainActivity : ComponentActivity() {
         progressRepository = ProgressRepository(this, courseRepository, authRepository)
         enrollmentRepository = EnrollmentRepository(this, courseRepository, authRepository)
         prepRepository = PrepRepository(this, courseRepository, authRepository)
+        accessRepository = AccessRepository(courseRepository, authRepository)
         playerManager = PlayerManager.getInstance(this)
         themeRepository = ThemeRepository(this)
         lifecycleScope.launch { authRepository.validateSession() }
@@ -107,9 +111,16 @@ class MainActivity : ComponentActivity() {
                         initialCourseId = initialCourseId,
                         initialLessonId = initialLessonId
                     )
+                    PremiumSheetsHost(enrollmentRepository)
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Pick up approvals or admin grants made while the app was in the background.
+        if (::accessRepository.isInitialized) lifecycleScope.launch { accessRepository.refresh() }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -22,6 +22,7 @@ import { PrepVivaTab } from '../components/prep/PrepVivaTab';
 import { dataService, type StudyResource } from '../lib/dataService';
 import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
+import { UpgradeBanner } from '../components/PremiumGate';
 
 export function Resources() {
   const { user, role } = useAuthStore();
@@ -212,6 +213,9 @@ export function Resources() {
           </button>
         ))}
       </div>
+
+      {activeTab === 'digests' && <UpgradeBanner feature="digests" />}
+      {activeTab === 'viva' && <UpgradeBanner feature="viva_cards" />}
 
       {activeTab === 'digests' && (
         <PrepDigestsTab onOpenPdf={(pdfTitle, url) => setPrepPdfModal({ title: pdfTitle, url })} />

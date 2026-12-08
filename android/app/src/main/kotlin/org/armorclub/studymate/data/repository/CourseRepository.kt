@@ -27,6 +27,58 @@ class CourseRepository(private val context: Context) {
 
     private var cachedCourses: List<Course>? = null
     private var cachedResources: List<CourseResource>? = null
+    /** Login the caches were fetched with: lesson videos and files depend on who is asking. */
+    private var cachedForToken: String? = null
+
+    private fun authToken(): String? =
+        context.getSharedPreferences("studymate_auth", Context.MODE_PRIVATE)
+            .getString("access_token", null)?.takeIf { it.isNotBlank() }
+
+    /** Sends the signed-in user's token so the server returns the lessons they can open. */
+    private fun authed(builder: Request.Builder): Request.Builder {
+        builder.addHeader("apikey", BundledCourses.SUPABASE_ANON_KEY)
+        authToken()?.let { builder.addHeader("Authorization", "Bearer $it") }
+        return builder
+    }
+
+    private fun dropCacheIfUserChanged() {
+        val token = authToken()
+        if (token != cachedForToken) {
+            cachedCourses = null
+            cachedResources = null
+            cachedForToken = token
+        }
+    }
+
+    private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
+
+    /**
+     * Full lesson rows (video, transcript, files) come back only for lessons the user can
+     * open. The public outline adds the rest, without video fields, so every lesson is listed.
+     */
+    private fun withLessonOutline(courses: List<Course>): List<Course> {
+        if (courses.isEmpty()) return courses
+        return try {
+            val ids = courses.joinToString(",") { it.id }
+            val req = authed(Request.Builder().url("${getBaseUrl()}/rest/v1/course_lesson_outline?select=*&course_id=in.($ids)")).build()
+            val outline: List<CourseLesson> = client.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return courses
+                lenientJson.decodeFromString(r.body?.string().orEmpty().ifBlank { "[]" })
+            }
+            val bySection = outline.groupBy { it.sectionId }
+            courses.map { course ->
+                course.copy(sections = course.sections.map { section ->
+                    val have = section.lessons.mapTo(HashSet()) { it.id }
+                    val missing = bySection[section.id].orEmpty().filter { it.id !in have }
+                    if (missing.isEmpty()) section
+                    else section.copy(lessons = (section.lessons + missing).sortedBy { it.orderIndex })
+                })
+            }
+        } catch (e: Exception) {
+            Log.w("CourseRepository", "Lesson outline fetch failed: ${e.message}")
+            courses
+        }
+    }
 
     fun getBaseUrl(): String {
         val prefs = context.getSharedPreferences("studymate_prefs", Context.MODE_PRIVATE)
@@ -49,13 +101,14 @@ class CourseRepository(private val context: Context) {
     }
 
     suspend fun getCourses(forceRefresh: Boolean = false): List<Course> = withContext(Dispatchers.IO) {
+        dropCacheIfUserChanged()
         if (!forceRefresh && cachedCourses != null) {
             return@withContext cachedCourses!!
         }
 
         try {
             val url = "${getBaseUrl()}/rest/v1/courses?select=*,sections:course_sections(*,resources:course_resources(*),lessons:course_lessons(*,resources:course_resources(*))),resources:course_resources(*)"
-            val request = Request.Builder().url(url).build()
+            val request = authed(Request.Builder().url(url)).build()
             val response = client.newCall(request).execute()
 
             if (response.isSuccessful) {
@@ -64,13 +117,13 @@ class CourseRepository(private val context: Context) {
                     val remoteCourses: List<Course> = json.decodeFromString(body)
                     if (remoteCourses.isNotEmpty()) {
                         // Sort sections and lessons by order index
-                        val sorted = remoteCourses.map { course ->
+                        val sorted = withLessonOutline(remoteCourses.map { course ->
                             course.copy(
                                 sections = course.sections.sortedBy { it.orderIndex }.map { section ->
                                     section.copy(lessons = section.lessons.sortedBy { it.orderIndex })
                                 }
                             )
-                        }
+                        })
                         cachedCourses = sorted
                         return@withContext sorted
                     }
@@ -100,23 +153,23 @@ class CourseRepository(private val context: Context) {
     }
 
     suspend fun getAllResources(forceRefresh: Boolean = false): List<CourseResource> = withContext(Dispatchers.IO) {
+        dropCacheIfUserChanged()
         if (!forceRefresh && cachedResources != null) {
             return@withContext cachedResources!!
         }
 
         try {
             val url = "${getBaseUrl()}/rest/v1/course_resources?select=*&order=created_at.desc"
-            val request = Request.Builder().url(url).build()
+            val request = authed(Request.Builder().url(url)).build()
             val response = client.newCall(request).execute()
 
             if (response.isSuccessful) {
                 val body = response.body?.string()
                 if (!body.isNullOrBlank()) {
+                    // An empty list is a real answer (no files this user can open), so keep it.
                     val remoteResources: List<CourseResource> = json.decodeFromString(body)
-                    if (remoteResources.isNotEmpty()) {
-                        cachedResources = remoteResources
-                        return@withContext remoteResources
-                    }
+                    cachedResources = remoteResources
+                    return@withContext remoteResources
                 }
             }
         } catch (e: Exception) {

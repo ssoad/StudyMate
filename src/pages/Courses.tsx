@@ -215,16 +215,20 @@ export function Courses() {
           <BookOpen size={48} className="mx-auto text-[var(--text-muted)] opacity-50" />
           <h3 className="text-lg font-bold text-[var(--text-main)]">No courses found</h3>
           <p className="text-sm text-[var(--text-muted)] max-w-md mx-auto">
-            Try adjusting your search query or create the first course with a YouTube playlist!
+            {isAdmin
+              ? 'Try adjusting your search query or create the first course with a YouTube playlist!'
+              : 'Try a different search, or check back soon for new courses.'}
           </p>
-          <Button
-            size="sm"
-            onClick={() => setIsModalOpen(true)}
-            icon={<Plus size={16} />}
-            className="mt-2"
-          >
-            Create Course Now
-          </Button>
+          {isAdmin && (
+            <Button
+              size="sm"
+              onClick={() => setIsModalOpen(true)}
+              icon={<Plus size={16} />}
+              className="mt-2"
+            >
+              Create Course Now
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

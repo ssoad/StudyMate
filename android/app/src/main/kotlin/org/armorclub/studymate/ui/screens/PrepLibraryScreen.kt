@@ -1,5 +1,6 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.ui.components.PremiumBanner
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -787,6 +788,11 @@ fun PrepLibraryScreen(
             label = { it.label },
             onSelect = { track = it },
             modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xxs)
+        )
+
+        PremiumBanner(
+            if (track == LibraryTrack.Syllabus) "mcq_bank" else "library",
+            Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xxs)
         )
 
         SearchField(

@@ -28,6 +28,8 @@ export interface PricingPlan {
   is_featured: boolean;
   is_active: boolean;
   sort_order: number;
+  /** 0 = free, 1 = Pro, 2 = All-Access. Video courses are separate (per-course enrollment). */
+  access_level?: 0 | 1 | 2;
 }
 
 export type PricingPlanInput = Omit<PricingPlan, 'id'>;
@@ -511,6 +513,7 @@ export const pricingService = {
       is_featured: Boolean(plan.is_featured),
       is_active: plan.is_active !== false,
       sort_order: Number(plan.sort_order ?? 0),
+      ...(plan.access_level !== undefined ? { access_level: plan.access_level } : {}),
       updated_at: new Date().toISOString(),
     };
 

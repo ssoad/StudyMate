@@ -34,6 +34,8 @@ import { dataService } from '../lib/dataService';
 import { prepService } from '../lib/prepService';
 import { RichLessonContent } from '../components/RichLessonContent';
 import { QuizRunnerModal, type NormalizedQuizQuestion } from '../components/QuizRunnerModal';
+import { UpgradeBanner } from '../components/PremiumGate';
+import type { FeatureKey } from '../lib/access';
 import type {
   PrepExamAttempt,
   PrepExamPaperSummary,
@@ -46,6 +48,17 @@ import type {
 } from '../types/prep';
 
 type ExamTab = 'bank' | 'written' | 'past' | 'models' | 'live' | 'speed' | 'mistakes';
+
+// Which premium feature (and free-preview rule) each tab's content comes from.
+const EXAM_TAB_FEATURE: Record<ExamTab, FeatureKey> = {
+  bank: 'mcq_bank',
+  written: 'written_bank',
+  past: 'past_papers',
+  models: 'mcq_bank',
+  live: 'live_mocks',
+  speed: 'mcq_bank',
+  mistakes: 'mcq_bank',
+};
 type PastSubView = 'all' | 'org' | 'year';
 
 interface LegacyExam {
@@ -860,6 +873,9 @@ export function Exams() {
           ))}
         </div>
       </div>
+
+      {/* Free users: explain the preview limit for the active tab and offer an upgrade. */}
+      <UpgradeBanner feature={EXAM_TAB_FEATURE[activeTab]} />
 
       {/* TAB 1: MCQ PRACTICE (Browse vs Focus + Collapsible Insights Panel) */}
       {activeTab === 'bank' && (

@@ -24,6 +24,7 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import { useToastStore } from '../../store/toastStore';
 import { Button } from '../Button';
+import { useAccessStore } from '../../lib/access';
 
 interface PricingCardsSectionProps {
   plans: PricingPlan[];
@@ -43,6 +44,7 @@ export function PricingCardsSection({
   const { user } = useAuthStore();
   const addToast = useToastStore((s) => s.addToast);
   const navigate = useNavigate();
+  const accessLevel = useAccessStore((st) => st.level);
 
   const [checkoutPlan, setCheckoutPlan] = useState<PricingPlan | null>(null);
 
@@ -59,7 +61,9 @@ export function PricingCardsSection({
       navigate(plan.cta_href || '/login?mode=signup');
       return;
     }
-    if (plan.cta_href && plan.cta_href !== '/pricing' && plan.cta_href !== '#checkout') {
+    // Premium tiers always go to checkout; only non-premium paid cards follow a custom link.
+    const isPremiumTier = (plan.access_level ?? 1) > 0;
+    if (!isPremiumTier && plan.cta_href && plan.cta_href !== '/pricing' && plan.cta_href !== '#checkout') {
       navigate(plan.cta_href);
       return;
     }
@@ -223,14 +227,20 @@ export function PricingCardsSection({
               </ul>
 
               <div className="mt-6 pt-2">
-                <Button
-                  variant={plan.is_featured ? 'primary' : 'secondary'}
-                  size="lg"
-                  className="w-full justify-center rounded-2xl"
-                  onClick={() => handlePlanCta(plan)}
-                >
-                  {plan.cta_label || 'Get Started'} <ArrowRight size={16} />
-                </Button>
+                {user && (plan.access_level ?? 1) > 0 && accessLevel >= (plan.access_level ?? 1) ? (
+                  <Button variant="secondary" size="lg" className="w-full justify-center rounded-2xl" disabled>
+                    {accessLevel === (plan.access_level ?? 1) ? 'Your plan' : 'Included in your plan'}
+                  </Button>
+                ) : (
+                  <Button
+                    variant={plan.is_featured ? 'primary' : 'secondary'}
+                    size="lg"
+                    className="w-full justify-center rounded-2xl"
+                    onClick={() => handlePlanCta(plan)}
+                  >
+                    {plan.cta_label || 'Get Started'} <ArrowRight size={16} />
+                  </Button>
+                )}
               </div>
             </article>
           );

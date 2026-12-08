@@ -138,6 +138,10 @@ class EnrollmentRepository(
      * Active payment methods for a course: the course's own methods if it has any,
      * otherwise the ones that apply to all courses. Empty when none are configured or offline.
      */
+    /** Payment methods that apply to all courses (used for subscription plans). */
+    suspend fun paymentMethodsGlobal(): List<org.armorclub.studymate.data.model.PaymentMethodRow> =
+        paymentMethodsFor("00000000-0000-0000-0000-000000000000")
+
     suspend fun paymentMethodsFor(courseId: String): List<org.armorclub.studymate.data.model.PaymentMethodRow> = withContext(Dispatchers.IO) {
         try {
             val base = courseRepository.getBaseUrl().trimEnd('/')

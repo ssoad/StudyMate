@@ -7,6 +7,7 @@ import { useAppModalStore } from '../store/appModalStore';
 import { OfflineIndicator } from './OfflineIndicator';
 import { QuickSearchModal } from './QuickSearchModal';
 import { InstallAppModal } from './InstallAppModal';
+import { RedeemDialog } from './PremiumGate';
 
 export function Layout() {
   const { isCollapsed } = useSidebarStore();
@@ -36,6 +37,7 @@ export function Layout() {
       <OfflineIndicator />
       <QuickSearchModal isOpen={isSearchOpen} onClose={closeSearch} />
       <InstallAppModal isOpen={isInstallOpen} onClose={closeInstall} />
+      <RedeemDialog />
     </div>
   );
 }

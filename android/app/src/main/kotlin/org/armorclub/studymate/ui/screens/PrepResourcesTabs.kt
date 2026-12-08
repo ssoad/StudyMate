@@ -1,5 +1,6 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.ui.components.PremiumBanner
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -86,6 +87,7 @@ fun PrepDigestsSection(
             contentPadding = PaddingValues(Spacing.gutter),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
+            item(key = "premium") { PremiumBanner("digests") }
             items(digests, key = { it.digestDate }) { d ->
                 val coverUrl = prepRepository.resolveMediaUrl(d.coverUrl)
                 val pdfUrl = prepRepository.resolveMediaUrl(d.pdfUrl)

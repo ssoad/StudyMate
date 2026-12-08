@@ -1,5 +1,6 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.ui.components.PremiumBanner
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -170,6 +171,8 @@ fun VivaFlashcardsScreen(
                 FilterPill(d.replaceFirstChar { it.uppercase() }, difficulty == d, { difficulty = d; deckIdx = 0 })
             }
         }
+
+        PremiumBanner("viva_cards", Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xxs))
 
         if (loading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.primary) }

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { PublicLayout } from './components/marketing/PublicLayout';
 import { Landing } from './pages/Landing';
 
 // Pages load on demand so the first visit only downloads what it shows.
@@ -36,11 +37,13 @@ const AdminResources = named(() => import('./pages/admin/AdminResources'), 'Admi
 const AdminUsers = named(() => import('./pages/admin/AdminUsers'), 'AdminUsers');
 const AdminCourses = named(() => import('./pages/admin/AdminCourses'), 'AdminCourses');
 const AdminPayments = named(() => import('./pages/admin/AdminPayments'), 'AdminPayments');
+const AdminSubscriptions = named(() => import('./pages/admin/AdminSubscriptions'), 'AdminSubscriptions');
 const AdminPricing = named(() => import('./pages/admin/AdminPricing'), 'AdminPricing');
 const BackgroundEvaluator = lazy(() => import('./components/BackgroundEvaluator'));
 
 import { hasSupabaseKeys, supabase } from './lib/supabase';
 import { useAuthStore, roleFor } from './store/authStore';
+import { useAccessStore } from './lib/access';
 import { useThemeStore } from './store/themeStore';
 
 function LoginRedirect() {
@@ -74,6 +77,12 @@ function RequireAuth({ children, admin = false }: { children: ReactNode; admin?:
 
 function App() {
   const { user, ready, setAuth } = useAuthStore();
+  const refreshAccess = useAccessStore((s) => s.refresh);
+
+  // Premium access (level, subscriptions, feature rules) follows the signed-in user.
+  useEffect(() => {
+    if (ready && hasSupabaseKeys()) refreshAccess();
+  }, [ready, user?.id, refreshAccess]);
   const { isDark } = useThemeStore();
   const isConfigured = hasSupabaseKeys();
 
@@ -163,20 +172,23 @@ function App() {
               {user && <Route index element={<Faq />} />}
             </Route>
 
-            <Route element={<Layout />}>
-              {/* Public */}
+            {/* Public pages: landing-page look when signed out, sidebar app when signed in. */}
+            <Route element={<PublicLayout />}>
               <Route path="/courses" element={<Courses />} />
               <Route path="/courses/:id" element={<CourseOverview />} />
+              {/* Study plans: browsing, public plans and share links work signed out. */}
+              <Route path="/study-plan" element={<StudyPlans />} />
+              <Route path="/study-plan/join/:code" element={<StudyPlanJoin />} />
+              <Route path="/study-plan/:id" element={<StudyPlanDetail />} />
+              <Route path="/study-plan/:id/day/:dayNumber" element={<StudyPlanDayWorkspace />} />
+            </Route>
+
+            <Route element={<Layout />}>
               {/* The player gates individual lessons itself (free preview vs enrolled). */}
               <Route path="/courses/:id/learn" element={<CoursePlayer />} />
 
               {/* Signed-in students */}
-              {/* Study plans: browsing, public plans and share links work signed out. */}
-              <Route path="/study-plan" element={<StudyPlans />} />
               <Route path="/study-plan/new" element={<RequireAuth><StudyPlanEditor /></RequireAuth>} />
-              <Route path="/study-plan/join/:code" element={<StudyPlanJoin />} />
-              <Route path="/study-plan/:id" element={<StudyPlanDetail />} />
-              <Route path="/study-plan/:id/day/:dayNumber" element={<StudyPlanDayWorkspace />} />
               <Route path="/study-plan/:id/edit" element={<RequireAuth><StudyPlanEditor /></RequireAuth>} />
               <Route path="/exams" element={<RequireAuth><Exams /></RequireAuth>} />
               <Route path="/exams/:id" element={<RequireAuth><TakeExam /></RequireAuth>} />
@@ -197,6 +209,7 @@ function App() {
               <Route path="/admin/resources" element={<RequireAuth admin><AdminResources /></RequireAuth>} />
               <Route path="/admin/users" element={<RequireAuth admin><AdminUsers /></RequireAuth>} />
               <Route path="/admin/payments" element={<RequireAuth admin><AdminPayments /></RequireAuth>} />
+              <Route path="/admin/subscriptions" element={<RequireAuth admin><AdminSubscriptions /></RequireAuth>} />
               <Route path="/admin/pricing" element={<RequireAuth admin><AdminPricing /></RequireAuth>} />
             </Route>
 

@@ -1,5 +1,9 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.ui.components.formatEnds
+import org.armorclub.studymate.data.model.AccessLevels
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import android.widget.Toast
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.shape.CircleShape
@@ -267,6 +271,33 @@ private fun SignedInContent(
                     VerticalHairline()
                     StatCell("Enrolled", enrolledCount.toString(), Modifier.weight(1f))
                 }
+            }
+        }
+
+        // Membership
+        item(key = "membership") {
+            val access = org.armorclub.studymate.data.repository.AccessRepository.instance
+            val accessState = access?.state?.collectAsState()?.value
+            val current = accessState?.summary?.subscriptions?.firstOrNull()
+            val level = accessState?.level ?: 0
+            SettingsGroup(title = "Membership") {
+                SettingsRow(
+                    title = if (level > 0 && current != null) current.planName else "Free plan",
+                    subtitle = if (level > 0 && current != null) "${AccessLevels.label(level)} · ${formatEnds(current.endsAt)}"
+                    else "Upgrade for the full question bank, mocks, written answers and library",
+                    icon = Icons.Outlined.WorkspacePremium,
+                    tint = if (level > 0) RowTint.Success else RowTint.Accent,
+                    showChevron = level < 2,
+                    onClick = if (level < 2) ({ access?.showUpgrade() }) else null
+                )
+                SettingsRow(
+                    title = "Redeem a code",
+                    icon = Icons.Outlined.CardGiftcard,
+                    tint = RowTint.Neutral,
+                    showChevron = true,
+                    divider = true,
+                    onClick = { access?.showRedeem() }
+                )
             }
         }
 

@@ -1,5 +1,6 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.ui.components.PremiumBanner
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,7 +78,16 @@ private enum class PracticeTab(val key: String, val label: String) {
     ModelTests("models", "Mock Test"),
     LiveExams("live", "Live Exams"),
     SpeedDrill("speed", "Speed Drill"),
-    Mistakes("mistakes", "Mistakes")
+    Mistakes("mistakes", "Mistakes");
+
+    /** Premium feature (feature_access key) whose content this tab shows. */
+    val feature: String
+        get() = when (this) {
+            Written -> "written_bank"
+            PastPapers -> "past_papers"
+            LiveExams -> "live_mocks"
+            else -> "mcq_bank"
+        }
 }
 
 private enum class PaperGroupMode(val label: String) { All("All"), Org("By Org"), Year("By Year") }
@@ -307,6 +317,8 @@ fun PracticeHubScreen(
                 FilterPill(t.label, selected = tab == t, onClick = { tab = t })
             }
         }
+
+        PremiumBanner(tab.feature, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xxs))
 
         when (tab) {
             PracticeTab.McqBank -> Column(Modifier.fillMaxSize()) {

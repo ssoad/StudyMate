@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Loader2 } from 'lucide-react';
-import { Button } from '../components/Button';
+import { Camera, Gift, Loader2, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Button, buttonClass } from '../components/Button';
+import { LEVEL_LABEL, formatEnds, useAccessStore, useRedeemDialog } from '../lib/access';
 import { dataService, type UserProfile } from '../lib/dataService';
 import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
@@ -125,6 +127,8 @@ export function Profile() {
         <p className="mt-1 text-sm text-[var(--text-muted)]">How you appear on the leaderboard, in discussions and on plans you share.</p>
       </header>
 
+      <MembershipCard />
+
       <form onSubmit={save} className="space-y-6 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
         <div className="flex items-center gap-4">
           <button
@@ -181,5 +185,56 @@ export function Profile() {
         </div>
       </form>
     </div>
+  );
+}
+
+const SOURCE_LABEL = { payment: 'Paid', admin: 'Granted by admin', coupon: 'Coupon' } as const;
+
+function MembershipCard() {
+  const { loaded, level, subscriptions } = useAccessStore();
+  const { show } = useRedeemDialog();
+  if (!loaded) return null;
+  const current = subscriptions[0];
+
+  return (
+    <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <span
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+            level > 0 ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'
+          }`}
+        >
+          <Sparkles size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-[var(--text-muted)]">Membership</p>
+          <p className="text-lg font-semibold">{level > 0 && current ? current.plan_name : `${LEVEL_LABEL[0]} plan`}</p>
+          <p className="text-sm text-[var(--text-muted)]">
+            {level > 0 && current
+              ? `${LEVEL_LABEL[level]} · ${formatEnds(current.ends_at)} · ${SOURCE_LABEL[current.source]}`
+              : 'Study plans, previews and the forum. Upgrade for the full question bank, mocks and library.'}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          {level < 2 && (
+            <Link to="/pricing" className={buttonClass('primary', 'sm')}>
+              {level === 0 ? 'Upgrade' : 'Upgrade to All-Access'}
+            </Link>
+          )}
+          <Button size="sm" variant="secondary" onClick={show} icon={<Gift size={14} />}>
+            Redeem code
+          </Button>
+        </div>
+      </div>
+      {subscriptions.length > 1 && (
+        <ul className="mt-4 space-y-1 border-t border-[var(--border)] pt-3 text-sm text-[var(--text-muted)]">
+          {subscriptions.slice(1).map((s) => (
+            <li key={s.id}>
+              Also: {s.plan_name} · {formatEnds(s.ends_at)} · {SOURCE_LABEL[s.source]}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

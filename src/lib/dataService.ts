@@ -248,6 +248,42 @@ export interface SystemSetting {
   updated_at?: string;
 }
 
+/**
+ * Full lesson rows (video, transcript, files) are only returned for lessons the
+ * reader can open. The public outline fills in the rest so course pages still
+ * list every lesson; those entries carry no video fields.
+ */
+async function withLessonOutline<T extends { id: string; sections?: any[] }>(courses: T[]): Promise<T[]> {
+  if (!supabase || courses.length === 0) return courses;
+  try {
+    const { data: outline, error } = await supabase
+      .from('course_lesson_outline')
+      .select('*')
+      .in('course_id', courses.map((c) => c.id));
+    if (error || !outline) return courses;
+    const bySection = new Map<string, any[]>();
+    for (const row of outline as any[]) {
+      const list = bySection.get(row.section_id) ?? [];
+      list.push(row);
+      bySection.set(row.section_id, list);
+    }
+    return courses.map((course) => ({
+      ...course,
+      sections: (course.sections || []).map((s: any) => {
+        const have = new Set((s.lessons || []).map((l: any) => l.id));
+        const missing = (bySection.get(s.id) ?? [])
+          .filter((o) => !have.has(o.id))
+          .map((o) => ({ ...o, youtube_video_id: null, youtube_video_url: null, video_url: null, transcript: null, resources: [], locked: true }));
+        if (missing.length === 0) return s;
+        return { ...s, lessons: [...(s.lessons || []), ...missing].sort((a: any, b: any) => a.order_index - b.order_index) };
+      }),
+    }));
+  } catch (e) {
+    console.warn('Lesson outline query failed:', e);
+    return courses;
+  }
+}
+
 export const dataService = {
   // Stats
   getStats: async () => {
@@ -459,7 +495,7 @@ export const dataService = {
               lessons: (s.lessons || []).sort((la: any, lb: any) => la.order_index - lb.order_index)
             }))
           }));
-          return formatted;
+          return withLessonOutline(formatted);
         }
       }
     } catch (e) {
@@ -486,7 +522,8 @@ export const dataService = {
             ...s,
             lessons: (s.lessons || []).sort((la: any, lb: any) => la.order_index - lb.order_index)
           }));
-          return { ...data, sections: sortedSections };
+          const [withOutline] = await withLessonOutline([{ ...data, sections: sortedSections }]);
+          return withOutline;
         }
       }
     } catch (e) {

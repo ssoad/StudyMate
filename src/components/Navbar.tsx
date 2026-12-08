@@ -40,6 +40,7 @@ import {
   Moon,
   Sun,
   Wallet,
+  Crown,
   Zap,
   Tag,
   Sparkles,
@@ -56,6 +57,7 @@ import { supabase } from '../lib/supabase';
 import { dataService, type UserProfile } from '../lib/dataService';
 import { playNotificationChime } from '../lib/notificationSound';
 import { useToastStore } from '../store/toastStore';
+import { useAccessStore } from '../lib/access';
 
 interface SidebarItem {
   name: string;
@@ -185,10 +187,17 @@ export function Navbar() {
     }
   };
 
+  const accessLevel = useAccessStore((st) => st.level);
+
   const navGroups: SidebarGroup[] = user
     ? [
         {
-          items: [{ name: 'Dashboard', path: '/', icon: <LayoutDashboard size={19} /> }],
+          items: [
+            { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={19} /> },
+            accessLevel > 0
+              ? { name: 'My plan', path: '/profile', icon: <Crown size={19} />, badge: accessLevel === 2 ? 'ALL' : 'PRO', badgeTone: 'accent' }
+              : { name: 'Upgrade to Pro', path: '/pricing', icon: <Crown size={19} />, badge: 'NEW', badgeTone: 'warning' },
+          ],
         },
         {
           label: 'LEARN',
@@ -221,7 +230,6 @@ export function Navbar() {
             { name: 'Jobs & Circulars', path: '/resources?tab=circulars', icon: <Briefcase size={19} /> },
             { name: 'Community Files', path: '/resources?tab=community', icon: <FolderOpen size={19} /> },
             { name: 'Leaderboard', path: '/leaderboard', icon: <Trophy size={19} /> },
-            { name: 'Pricing & Plans', path: '/pricing', icon: <Tag size={19} /> },
             { name: 'Features', path: '/features', icon: <Sparkles size={19} /> },
             { name: 'FAQ', path: '/faq', icon: <HelpCircle size={19} /> },
           ],
@@ -265,6 +273,7 @@ export function Navbar() {
     },
     { name: 'Manage Courses', path: '/admin/courses', icon: <PlayCircle size={18} /> },
     { name: 'Payments', path: '/admin/payments', icon: <Wallet size={18} /> },
+    { name: 'Subscriptions', path: '/admin/subscriptions', icon: <Crown size={18} /> },
     { name: 'Pricing & Landing', path: '/admin/pricing', icon: <Tag size={18} /> },
     { name: 'Manage Study Plans', path: '/admin/study-plans', icon: <FileText size={18} /> },
     { name: 'Review Resources', path: '/admin/resources', icon: <CheckSquare size={18} /> },

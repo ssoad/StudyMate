@@ -883,7 +883,7 @@ export function AdminPricing() {
               <CardHeader>
                 <h2 className="text-lg font-bold text-[var(--text-main)]">Student Upgrade & Subscription Requests</h2>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Payments submitted directly from Pricing tiers. Course-specific purchases remain in Admin → Course Enrollments.
+                  Payments submitted from the Pricing page. Approving one starts the plan for the student right away. Course purchases stay in Admin → Course Enrollments.
                 </p>
               </CardHeader>
               <CardBody>
@@ -1225,6 +1225,20 @@ function PlanEditorDialog({
               </div>
             ))}
           </div>
+
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[var(--text-muted)]">Access this plan unlocks</span>
+            <select
+              className="input"
+              value={plan.access_level ?? 1}
+              onChange={(e) => onChange({ ...plan, access_level: Number(e.target.value) as 0 | 1 | 2 })}
+            >
+              <option value={0}>Free (no premium)</option>
+              <option value={1}>Pro: question bank, mocks, written, library, viva, digests</option>
+              <option value={2}>All-Access: everything in Pro plus any section set to All-Access</option>
+            </select>
+            <span className="block text-[var(--text-muted)]">What each level includes is set in Admin → Subscriptions → Access rules.</span>
+          </label>
 
           <div className="flex flex-wrap items-center gap-5 text-sm pt-1">
             <label className="flex items-center gap-2">
