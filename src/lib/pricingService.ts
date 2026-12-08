@@ -201,7 +201,7 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
   hero_badge: '2026 IT & Govt Job Preparation · Web + Android',
   hero_title: 'Everything you need to crack Bangladesh IT & Govt exams.',
   hero_subtitle:
-    'Structured 120-day daily roadmaps, 20,000+ verified MCQs, written guides, full video cohorts, viva cards, and offline Android sync in one clean workspace.',
+    'Structured 120-day daily roadmaps, 20,000+ verified MCQs, written guides, viva cards and offline Android sync in one clean workspace, plus video courses you can enroll in separately.',
   hero_primary_cta_label: 'Start Free Preparation',
   hero_primary_cta_href: '/login?mode=signup',
   hero_secondary_cta_label: 'Explore Features',

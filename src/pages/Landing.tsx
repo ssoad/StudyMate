@@ -454,10 +454,10 @@ export function Landing() {
       <section id="pricing" className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-24 space-y-10">
         <div className="text-center max-w-2xl mx-auto space-y-3">
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
-            Flexible Plans & Cohort Access
+            Flexible Plans
           </span>
           <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-main)]">
-            Start free. Upgrade when you need the full bank & video cohorts.
+            Start free. Upgrade when you need the full question bank & mocks.
           </h2>
           <p className="text-sm sm:text-base text-[var(--text-muted)]">
             Transparent pricing managed directly from the Admin Panel, with bKash, Nagad & Bank transfer support.

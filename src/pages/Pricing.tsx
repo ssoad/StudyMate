@@ -90,7 +90,7 @@ export function Pricing() {
           Simple plans built for serious exam prep.
         </h1>
         <p className="text-base sm:text-lg text-[var(--text-muted)]">
-          Start free with 21 roadmaps, or unlock all 20,398+ MCQs, past papers, weighted mocks, Viva flashcards, and HD video cohorts.
+          Start free with 21 roadmaps, or unlock all 20,398+ MCQs, past papers, weighted mocks and Viva flashcards. Video courses are sold separately.
         </p>
       </header>
 

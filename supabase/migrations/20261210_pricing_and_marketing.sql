@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS public.site_marketing_config (
   id                       text PRIMARY KEY DEFAULT 'default',
   hero_badge               text NOT NULL DEFAULT '2026 IT & Govt Job Preparation · Web + Android',
   hero_title               text NOT NULL DEFAULT 'Everything you need to crack Bangladesh IT & Govt exams.',
-  hero_subtitle            text NOT NULL DEFAULT 'Structured 120-day daily roadmaps, 20,000+ verified MCQs, written guides, full video cohorts, viva cards, and offline Android sync in one clean workspace.',
+  hero_subtitle            text NOT NULL DEFAULT 'Structured 120-day daily roadmaps, 20,000+ verified MCQs, written guides, viva cards and offline Android sync in one clean workspace, plus video courses you can enroll in separately.',
   hero_primary_cta_label   text NOT NULL DEFAULT 'Start Free Preparation',
   hero_primary_cta_href    text NOT NULL DEFAULT '/login?mode=signup',
   hero_secondary_cta_label text NOT NULL DEFAULT 'Explore Features',
