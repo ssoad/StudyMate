@@ -17,13 +17,21 @@ import {
   FileText
 } from 'lucide-react';
 import { Button } from '../components/Button';
+import {
+  PrepCircularsAndAttemptsSidebar,
+  PrepCommandLaunchpad,
+  PrepDigestsPreview,
+  PrepLiveExamsPreview,
+  usePrepDashboardSummary,
+} from '../components/prep/PrepCommandWidgets';
 import { dataService, type Course, type UserCourseProgress } from '../lib/dataService';
-import { studyPlanService, type PlanDay } from '../lib/studyPlans';
+import { daysUntilDate, studyPlanService, type ExamStage, type PlanDay } from '../lib/studyPlans';
 import { useAuthStore } from '../store/authStore';
 import { useAppModalStore } from '../store/appModalStore';
 import { useToastStore } from '../store/toastStore';
 
 export function Dashboard() {
+  const { summary: prepSummary, liveExams } = usePrepDashboardSummary();
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { openSearch } = useAppModalStore();
@@ -34,8 +42,16 @@ export function Dashboard() {
   const [recentDiscussions, setRecentDiscussions] = useState<any[]>([]);
   const [dashboardStats, setDashboardStats] = useState({ totalTopics: 0, pendingExams: 0 });
   const [nextTopic, setNextTopic] = useState<PlanDay | null>(null);
+  const [nextDoneSittings, setNextDoneSittings] = useState<Set<number>>(new Set());
   const [nextDone, setNextDone] = useState(false);
-  const [planInfo, setPlanInfo] = useState<{ id: string; title: string; total: number; done: number } | null>(null);
+  const [planInfo, setPlanInfo] = useState<{
+    id: string;
+    title: string;
+    total: number;
+    done: number;
+    examStage?: ExamStage;
+    targetDate?: string | null;
+  } | null>(null);
   const [activeCourse, setActiveCourse] = useState<Course | null>(null);
   const [activeProgress, setActiveProgress] = useState<UserCourseProgress | null>(null);
   const [enrolledCount, setEnrolledCount] = useState(0);
@@ -58,16 +74,33 @@ export function Dashboard() {
         const stats = await dataService.getDashboardStats();
         setDashboardStats(stats);
 
-        // Next unfinished day across the user's own and followed study plans.
+        // Next unfinished day across the user's active study plan.
         const next = await studyPlanService.nextUp(user.id);
         if (next) {
           setNextTopic(next.day);
+          setNextDoneSittings(next.doneSittings);
           setNextDone(false);
-          setPlanInfo({ id: next.plan.id, title: next.plan.title, total: next.plan.day_count, done: next.plan.done_count });
+          setPlanInfo({
+            id: next.plan.id,
+            title: next.plan.title,
+            total: next.plan.day_count,
+            done: next.plan.done_count,
+            examStage: next.plan.exam_stage,
+            targetDate: next.plan.target_date,
+          });
         } else {
           const library = await studyPlanService.library(user.id);
           const first = library[0];
-          if (first) setPlanInfo({ id: first.id, title: first.title, total: first.day_count, done: first.done_count });
+          if (first) {
+            setPlanInfo({
+              id: first.id,
+              title: first.title,
+              total: first.day_count,
+              done: first.done_count,
+              examStage: first.exam_stage,
+              targetDate: first.target_date,
+            });
+          }
         }
 
         // 4. Courses & In-progress tracking
@@ -177,9 +210,19 @@ export function Dashboard() {
               ⌘K
             </kbd>
           </button>
+          <Link to="/library">
+            <Button size="sm" variant="primary" icon={<BookOpen size={15} />}>
+              Prep Library
+            </Button>
+          </Link>
+          <Link to="/exams">
+            <Button size="sm" variant="secondary" icon={<GraduationCap size={15} />}>
+              Practice Hub
+            </Button>
+          </Link>
           <Link to="/courses">
-            <Button size="sm" variant="primary" icon={<PlayCircle size={15} />}>
-              Explore Courses
+            <Button size="sm" variant="secondary" icon={<PlayCircle size={15} />}>
+              Video Courses
             </Button>
           </Link>
         </div>
@@ -187,11 +230,11 @@ export function Dashboard() {
 
       {/* 2. FOUR REFINED METRICS CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-        {/* Metric 1: XP / Score */}
+        {/* Metric 1: Accuracy & XP */}
         <div className="p-4 sm:p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] transition-all shadow-xs space-y-2 group">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Total Points
+              Accuracy & XP
             </span>
             <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
               <Trophy size={16} />
@@ -202,21 +245,27 @@ export function Dashboard() {
           ) : (
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] font-[var(--font-heading)]">
-                {points}
+                {prepSummary && prepSummary.mcqSolved > 0
+                  ? `${Math.round((prepSummary.mcqCorrect / prepSummary.mcqSolved) * 100)}%`
+                  : `${points}`}
               </span>
-              <span className="text-xs font-semibold text-[var(--text-muted)]">XP</span>
+              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                {prepSummary && prepSummary.mcqSolved > 0 ? `· ${points} XP` : 'XP'}
+              </span>
             </div>
           )}
-          <p className="text-[11px] text-[var(--text-muted)] truncate flex items-center gap-1">
-            <span className="text-emerald-500 font-semibold">+15 XP</span> per completed quiz
+          <p className="text-[11px] text-[var(--text-muted)] truncate">
+            {prepSummary && prepSummary.mcqSolved > 0
+              ? `${prepSummary.mcqCorrect}/${prepSummary.mcqSolved} MCQs correct`
+              : '+15 XP per completed lesson'}
           </p>
         </div>
 
-        {/* Metric 2: Enrolled Courses */}
+        {/* Metric 2: Answered & Video Courses */}
         <div className="p-4 sm:p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] transition-all shadow-xs space-y-2 group">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Courses
+              MCQs & Courses
             </span>
             <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
               <PlayCircle size={16} />
@@ -227,13 +276,13 @@ export function Dashboard() {
           ) : (
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] font-[var(--font-heading)]">
-                {enrolledCount}
+                {(prepSummary?.mcqSolved ?? 0).toLocaleString()}
               </span>
-              <span className="text-xs font-semibold text-[var(--text-muted)]">Active</span>
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Answered</span>
             </div>
           )}
           <p className="text-[11px] text-[var(--text-muted)] truncate">
-            {completedLessonsCount} lecture{completedLessonsCount !== 1 ? 's' : ''} finished
+            {enrolledCount} video course{enrolledCount !== 1 ? 's' : ''} · {completedLessonsCount} lecture{completedLessonsCount !== 1 ? 's' : ''}
           </p>
         </div>
 
@@ -283,9 +332,9 @@ export function Dashboard() {
           ) : (
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] font-[var(--font-heading)]">
-                {dashboardStats.pendingExams}
+                {(prepSummary?.papersTotal ?? 0) + dashboardStats.pendingExams}
               </span>
-              <span className="text-xs font-semibold text-[var(--text-muted)]">Available</span>
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Papers</span>
             </div>
           )}
           <Link
@@ -297,6 +346,9 @@ export function Dashboard() {
           </Link>
         </div>
       </div>
+
+      {/* PREP COMMAND CENTER LAUNCHPAD */}
+      <PrepCommandLaunchpad summary={prepSummary} />
 
       {/* 3. HERO: CONTINUE LEARNING CARD */}
       {activeCourse && (
@@ -394,72 +446,92 @@ export function Dashboard() {
           {loading ? (
             <div className="p-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] h-44 animate-pulse" />
           ) : nextTopic ? (
-            <div className="p-5 sm:p-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs space-y-4 hover:border-[var(--primary)] transition-all">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3.5">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleTopic(nextTopic)}
-                    className="mt-1 text-[var(--text-muted)] hover:text-emerald-500 transition-colors shrink-0"
-                    aria-label={nextDone ? 'Mark day not done' : 'Mark day done'}
-                  >
-                    {nextDone ? (
-                      <CheckCircle2 size={22} className="text-emerald-500 fill-emerald-500/10" />
-                    ) : (
-                      <Circle size={22} />
-                    )}
-                  </button>
+            (() => {
+              const sittings = nextTopic.sittings || [];
+              const nextSit = sittings.find((s) => !nextDoneSittings.has(s.n)) || sittings[0];
+              const daysLeft = daysUntilDate(planInfo?.targetDate);
+              const continueUrl = nextSit
+                ? `/study-plan/${planInfo?.id}/day/${nextTopic.day}?sitting=${nextSit.n}`
+                : `/study-plan/${planInfo?.id}/day/${nextTopic.day}`;
+              return (
+                <div className="p-5 sm:p-6 rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--primary)]/8 via-[var(--surface)] to-[var(--surface)] shadow-xs space-y-4 hover:border-[var(--primary)] transition-all">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTopic(nextTopic)}
+                        className="mt-1 text-[var(--text-muted)] hover:text-emerald-500 transition-colors shrink-0"
+                        aria-label={nextDone ? 'Mark day not done' : 'Mark day done'}
+                      >
+                        {nextDone ? (
+                          <CheckCircle2 size={22} className="text-emerald-500 fill-emerald-500/10" />
+                        ) : (
+                          <Circle size={22} />
+                        )}
+                      </button>
 
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--surface-hover)] text-[var(--text-muted)] border border-[var(--border)]">
-                        Week {nextTopic.week} • Day {nextTopic.day}
-                      </span>
-                      <span className="text-xs font-semibold text-[var(--primary)]">
-                        {nextTopic.phase || 'Foundations'}
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--primary)] text-white">
+                            TODAY · Day {nextTopic.day}
+                          </span>
+                          {nextSit && (
+                            <span className="text-[11px] font-semibold text-[var(--primary)]">
+                              Sitting {nextSit.n} of {sittings.length} · ~{nextSit.minutes} min
+                            </span>
+                          )}
+                          {daysLeft !== null && daysLeft >= 0 && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300">
+                              Exam in {daysLeft}d
+                            </span>
+                          )}
+                        </div>
+                        {planInfo && (
+                          <div className="text-[11px] font-semibold text-[var(--text-muted)] truncate">
+                            {planInfo.title}
+                          </div>
+                        )}
+                        <h4 className="text-base font-bold text-[var(--text-main)]">
+                          {nextSit ? nextSit.title_en : `${nextTopic.subject}: ${nextTopic.module}`}
+                        </h4>
+                        <p className="text-xs text-[var(--text-muted)] line-clamp-2 leading-relaxed">
+                          {sittings.length > 0
+                            ? `${nextTopic.module || nextTopic.subject} · ${nextDoneSittings.size}/${sittings.length} sittings completed today`
+                            : nextTopic.detailed_topics}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--surface-hover)] text-[var(--text-muted)] border border-[var(--border)] flex items-center gap-1">
+                        <Clock size={12} />
+                        <span>{nextTopic.hours}h</span>
                       </span>
                     </div>
-                    <h4 className="text-base font-bold text-[var(--text-main)]">
-                      {nextTopic.subject}: {nextTopic.module}
-                    </h4>
-                    {nextTopic.detailed_topics && (
-                      <p className="text-xs text-[var(--text-muted)] line-clamp-2 leading-relaxed">
-                        {nextTopic.detailed_topics}
-                      </p>
-                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
+                    <div className="flex items-center gap-3">
+                      <span className="flex items-center gap-1.5">
+                        <Target size={13} className="text-emerald-500" />
+                        <span>{sittings.length > 0 ? `${sittings.length} sittings` : `${nextTopic.mcq_target} MCQs`}</span>
+                      </span>
+                      <Link to="/study-plan" className="font-semibold text-[var(--primary)] hover:underline">
+                        {planInfo?.targetDate ? 'Update stage' : 'Set exam date'}
+                      </Link>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link to={planInfo ? `/study-plan/${planInfo.id}` : '/study-plan'} className="btn btn-secondary btn-sm">
+                        Roadmap
+                      </Link>
+                      <Link to={continueUrl} className="btn btn-primary btn-sm inline-flex items-center gap-1">
+                        Continue <ArrowRight size={13} />
+                      </Link>
+                    </div>
                   </div>
                 </div>
-
-                <div className="text-right shrink-0">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--surface-hover)] text-[var(--text-muted)] border border-[var(--border)] flex items-center gap-1">
-                    <Clock size={12} />
-                    <span>{nextTopic.hours}h goal</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Targets Checklist */}
-              {nextTopic.daily_deliverable && (
-                <div className="p-3.5 rounded-xl bg-[var(--surface-hover)]/60 border border-[var(--border)] text-xs space-y-1.5">
-                  <span className="font-bold uppercase tracking-wider text-[10px] text-[var(--text-muted)] block">
-                    Daily Deliverable & Practice Target
-                  </span>
-                  <p className="text-xs text-[var(--text-main)] font-medium leading-relaxed">
-                    {nextTopic.daily_deliverable}
-                  </p>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
-                <span className="flex items-center gap-1.5">
-                  <Target size={13} className="text-emerald-500" />
-                  <span>Target: {nextTopic.mcq_target} MCQs</span>
-                </span>
-                <Link to={planInfo ? `/study-plan/${planInfo.id}` : '/study-plan'} className="btn btn-secondary btn-sm">
-                  Open plan
-                </Link>
-              </div>
-            </div>
+              );
+            })()
           ) : (
             <div className="p-8 text-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] space-y-2">
               <BookOpen size={32} className="mx-auto text-[var(--text-muted)] opacity-50" />
@@ -481,7 +553,7 @@ export function Dashboard() {
           {/* Quick Learning Shortcuts */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <Link
-              to="/resources"
+              to="/resources?tab=viva"
               className="p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] transition-all flex items-center gap-3 shadow-xs group"
             >
               <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -489,10 +561,10 @@ export function Dashboard() {
               </div>
               <div className="overflow-hidden">
                 <span className="text-xs font-bold text-[var(--text-main)] block truncate">
-                  PDF Handbooks
+                  Viva & Circulars
                 </span>
                 <span className="text-[10px] text-[var(--text-muted)] block truncate">
-                  Read offline guides
+                  250 cards · 95 jobs
                 </span>
               </div>
             </Link>
@@ -506,10 +578,10 @@ export function Dashboard() {
               </div>
               <div className="overflow-hidden">
                 <span className="text-xs font-bold text-[var(--text-main)] block truncate">
-                  Mock Quizzes
+                  20k+ MCQ Bank
                 </span>
                 <span className="text-[10px] text-[var(--text-muted)] block truncate">
-                  Test your accuracy
+                  Timed quizzes & past papers
                 </span>
               </div>
             </Link>
@@ -531,10 +603,14 @@ export function Dashboard() {
               </div>
             </Link>
           </div>
+
+          <PrepLiveExamsPreview liveExams={liveExams} />
+          <PrepDigestsPreview summary={prepSummary} />
         </div>
 
-        {/* Right Column (1 span): Discussion Board & Activity */}
-        <div className="space-y-4">
+        {/* Right Column (1 span): Open Circulars, Mock Scores & Community Board */}
+        <div className="space-y-5">
+          <PrepCircularsAndAttemptsSidebar summary={prepSummary} />
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <MessageSquare size={18} className="text-[var(--primary)]" />

@@ -8,9 +8,17 @@ import {
   X, 
   Search, 
   BookOpen, 
-  ExternalLink
+  ExternalLink,
+  Newspaper,
+  Briefcase,
+  Award,
+  FolderOpen,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '../components/Button';
+import { PrepDigestsTab } from '../components/prep/PrepDigestsTab';
+import { PrepCircularsTab } from '../components/prep/PrepCircularsTab';
+import { PrepVivaTab } from '../components/prep/PrepVivaTab';
 import { dataService, type StudyResource } from '../lib/dataService';
 import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
@@ -18,6 +26,14 @@ import { useToastStore } from '../store/toastStore';
 export function Resources() {
   const { user, role } = useAuthStore();
   const { addToast } = useToastStore();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'digests' | 'circulars' | 'viva' | 'community'>(
+    initialTab === 'circulars' || initialTab === 'viva' || initialTab === 'community' || initialTab === 'digests'
+      ? initialTab
+      : 'digests'
+  );
+  const [prepPdfModal, setPrepPdfModal] = useState<{ title: string; url: string } | null>(null);
   const [resources, setResources] = useState<StudyResource[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -37,6 +53,13 @@ export function Resources() {
 
   const isAdmin =
     role === 'admin';
+
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'digests' || t === 'circulars' || t === 'viva' || t === 'community') {
+      setActiveTab(t);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     loadResources();
@@ -138,27 +161,70 @@ export function Resources() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
             <BookOpen size={14} />
-            <span>Learning Library</span>
+            <span>Career & Reading Hub</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] font-[var(--font-heading)] tracking-tight">
-            Study Resources & Handbooks
+            Digests, Job Circulars, Viva & Files
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-xl">
-            Read chapter notes, architectural blueprints, cheat sheets, and textbooks directly in our interactive reader.
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-2xl">
+            Read daily ARBS news digests, inspect 95 active & archived job circulars, drill 250 bilingual viva cards, or browse community handbooks.
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="md"
-          onClick={() => setIsModalOpen(true)}
-          icon={<Upload size={16} />}
-          className="shadow-sm"
-        >
-          Upload Resource
-        </Button>
+        {activeTab === 'community' && (
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => setIsModalOpen(true)}
+            icon={<Upload size={16} />}
+            className="shadow-sm"
+          >
+            Upload Resource
+          </Button>
+        )}
       </div>
 
+      {/* SECTION TABS */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: 'digests', label: 'Daily Digests (28)', icon: <Newspaper size={15} /> },
+            { id: 'circulars', label: 'Job Circulars (95)', icon: <Briefcase size={15} /> },
+            { id: 'viva', label: 'Viva Prep (250)', icon: <Award size={15} /> },
+            { id: 'community', label: `Community Files (${resources.length})`, icon: <FolderOpen size={15} /> },
+          ] as Array<{ id: 'digests' | 'circulars' | 'viva' | 'community'; label: string; icon: React.ReactNode }>
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              setActiveTab(tab.id);
+              setSearchParams({ tab: tab.id });
+            }}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === tab.id
+                ? 'bg-[var(--primary)] text-white shadow-sm'
+                : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+            }`}
+          >
+            {tab.icon}
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'digests' && (
+        <PrepDigestsTab onOpenPdf={(pdfTitle, url) => setPrepPdfModal({ title: pdfTitle, url })} />
+      )}
+
+      {activeTab === 'circulars' && (
+        <PrepCircularsTab onOpenPdf={(pdfTitle, url) => setPrepPdfModal({ title: pdfTitle, url })} />
+      )}
+
+      {activeTab === 'viva' && <PrepVivaTab />}
+
+      {activeTab === 'community' && (
+        <>
       {/* FILTER & SEARCH */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[var(--surface)] p-3.5 rounded-2xl border border-[var(--border)] shadow-xs">
         <div className="relative flex-1">
@@ -329,6 +395,52 @@ export function Resources() {
           })
         )}
       </div>
+        </>
+      )}
+
+      {/* PREP PDF READER MODAL (Digests & Circular Notices) */}
+      {prepPdfModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/85 backdrop-blur-md animate-fade-in">
+          <div className="relative w-full max-w-5xl bg-[var(--surface)] border border-[var(--border)] rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[96vh] sm:max-h-[92vh]">
+            <div className="p-3 sm:p-4 border-b border-[var(--border)] flex items-center justify-between gap-3 bg-[var(--surface-hover)]/70">
+              <div className="flex items-center gap-2 sm:gap-3 overflow-hidden">
+                <div className="w-8 h-8 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+                  <FileText size={16} />
+                </div>
+                <h3 className="text-xs sm:text-sm font-bold text-[var(--text-main)] truncate">
+                  {prepPdfModal.title}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={prepPdfModal.url}
+                  download
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-secondary text-xs h-8 px-3 flex items-center gap-1"
+                >
+                  <Download size={13} />
+                  <span>Download</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPrepPdfModal(null)}
+                  className="p-1.5 rounded-full hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 p-2 sm:p-4 bg-gray-950 overflow-hidden flex items-center justify-center">
+              <iframe
+                src={prepPdfModal.url}
+                title={prepPdfModal.title}
+                className="w-full h-[78vh] border-0 rounded-2xl bg-white shadow-inner"
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* IN-BROWSER INTERACTIVE DOCUMENT READER MODAL */}
       {readingResource && (

@@ -16,7 +16,7 @@ import { YoutubeIcon } from '../components/YoutubeIcon';
 import { Card, CardBody } from '../components/Card';
 import { Button } from '../components/Button';
 import { CourseModal } from '../components/CourseModal';
-import { dataService, type Course, type UserCourseProgress } from '../lib/dataService';
+import { dataService, getUniqueCourseResources, type Course, type UserCourseProgress } from '../lib/dataService';
 import { useAuthStore } from '../store/authStore';
 import { formatLevel } from '../lib/format';
 
@@ -230,7 +230,7 @@ export function Courses() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCourses.map((course) => {
             const totalLectures = course.sections?.reduce((acc, s) => acc + s.lessons.length, 0) || 0;
-            const totalResources = (course.resources?.length || 0) + (course.sections?.reduce((acc, s) => acc + s.lessons.reduce((lacc, l) => lacc + (l.resources?.length || 0), 0), 0) || 0);
+            const totalResources = getUniqueCourseResources(course).length;
             const prog = userProgressMap[course.id];
             const isCompleted = prog && prog.completed_lessons && totalLectures > 0 && prog.completed_lessons.length >= totalLectures;
 

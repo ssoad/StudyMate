@@ -58,12 +58,14 @@ import org.armorclub.studymate.data.model.CourseEnrollment
 import org.armorclub.studymate.data.repository.AuthRepository
 import org.armorclub.studymate.data.repository.CourseRepository
 import org.armorclub.studymate.data.repository.EnrollmentRepository
+import org.armorclub.studymate.data.repository.PrepRepository
 import org.armorclub.studymate.player.PlayerManager
 import org.armorclub.studymate.ui.components.Badge
 import org.armorclub.studymate.ui.components.BadgeTone
 import org.armorclub.studymate.ui.components.EmptyState
 import org.armorclub.studymate.ui.components.FilterPill
 import org.armorclub.studymate.ui.components.InitialsAvatar
+import org.armorclub.studymate.ui.components.PrepHomeBanner
 import org.armorclub.studymate.ui.components.PrimaryButton
 import org.armorclub.studymate.ui.components.SearchField
 import org.armorclub.studymate.ui.components.SectionHeader
@@ -85,7 +87,13 @@ fun CourseListScreen(
     onCourseClick: (String) -> Unit,
     onResumeLessonClick: (courseId: String, lessonId: String) -> Unit,
     onProfileClick: () -> Unit = {},
-    onOpenDrawer: () -> Unit = {}
+    onOpenDrawer: () -> Unit = {},
+    prepRepository: PrepRepository? = null,
+    onOpenLibrary: (String) -> Unit = {},
+    onOpenPracticeTab: (String) -> Unit = {},
+    onOpenViva: () -> Unit = {},
+    onOpenStudyPlans: () -> Unit = {},
+    onOpenResourcesSection: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var courses by remember { mutableStateOf<List<Course>>(emptyList()) }
@@ -180,6 +188,19 @@ fun CourseListScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.xl)
             ) {
+                if (prepRepository != null && searchQuery.isBlank()) {
+                    item(key = "prep-banner") {
+                        PrepHomeBanner(
+                            prepRepository = prepRepository,
+                            onOpenLibrary = onOpenLibrary,
+                            onOpenPracticeTab = onOpenPracticeTab,
+                            onOpenViva = onOpenViva,
+                            onOpenStudyPlans = onOpenStudyPlans,
+                            onOpenResourcesSection = onOpenResourcesSection
+                        )
+                        Spacer(Modifier.height(Spacing.md))
+                    }
+                }
                 val lesson = activeLesson
                 val cId = activeCourseId
                 if (lesson != null && cId != null && searchQuery.isBlank()) {

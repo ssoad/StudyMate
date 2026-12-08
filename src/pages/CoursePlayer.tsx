@@ -45,7 +45,16 @@ import { YoutubeIcon } from '../components/YoutubeIcon';
 import { Button } from '../components/Button';
 import { VideoTranscript } from '../components/VideoTranscript';
 import { formatSecondsToTimestamp } from '../lib/transcriptParser';
-import { dataService, type Course, type CourseSection, type CourseLesson, type UserCourseProgress, type CourseResource } from '../lib/dataService';
+import {
+  dataService,
+  getSectionDirectResources,
+  formatModuleHeading,
+  type Course,
+  type CourseSection,
+  type CourseLesson,
+  type UserCourseProgress,
+  type CourseResource,
+} from '../lib/dataService';
 import { getYouTubeEmbedUrl, formatDuration } from '../lib/youtube';
 import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
@@ -185,10 +194,10 @@ export function CoursePlayer() {
     }));
   };
 
-  const toggleSectionEndResources = (sectionId: string) => {
+  const toggleSectionEndResources = (sectionId: string, defaultOpen = false) => {
     setExpandedSectionEndResources((prev) => ({
       ...prev,
-      [sectionId]: prev[sectionId] === undefined ? false : !prev[sectionId],
+      [sectionId]: !(prev[sectionId] ?? defaultOpen),
     }));
   };
 
@@ -1243,16 +1252,8 @@ export function CoursePlayer() {
     return Array.from(map.values());
   };
 
-  const getSectionResources = (section: CourseSection): CourseResource[] => {
-    const direct = (section.resources || []).filter((r) => !r.lesson_id);
-    const fromCourse = (course?.resources || []).filter(
-      (r) => (r as any).section_id === section.id && !r.lesson_id
-    );
-    const map = new Map<string, CourseResource>();
-    direct.forEach((r: CourseResource) => map.set(r.id, r));
-    fromCourse.forEach((r: CourseResource) => map.set(r.id, r));
-    return Array.from(map.values());
-  };
+  const getSectionResources = (section: CourseSection): CourseResource[] =>
+    getSectionDirectResources(course, section);
 
   const getSectionTotalFilesCount = (section: CourseSection): number => {
     const secRes = getSectionResources(section);
@@ -1619,7 +1620,7 @@ export function CoursePlayer() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
             <div className="space-y-1">
               <span className="text-xs font-semibold text-[var(--primary)] uppercase tracking-wider">
-                Module {currentSectionIndex + 1}: {course.sections?.[currentSectionIndex]?.title || 'Fundamentals'}
+                {formatModuleHeading(course.sections?.[currentSectionIndex]?.title || 'Fundamentals', currentSectionIndex)}
               </span>
               <h2 className="text-xl font-bold text-[var(--text-main)]">
                 {currentLesson?.title || 'Select a Lecture to Begin'}
@@ -2548,10 +2549,12 @@ export function CoursePlayer() {
                     >
                       <div className="space-y-0.5 overflow-hidden">
                         <h4 className="text-xs font-bold text-[var(--text-main)] truncate">
-                          Module {sIdx + 1}: {section.title}
+                          {formatModuleHeading(section.title, sIdx)}
                         </h4>
                         <span className="text-[11px] text-[var(--text-muted)]">
-                          {sectionCompletedCount}/{section.lessons.length} lectures completed
+                          {section.lessons.length > 0
+                            ? `${sectionCompletedCount}/${section.lessons.length} lectures completed`
+                            : `${getSectionTotalFilesCount(section)} study ${getSectionTotalFilesCount(section) === 1 ? 'material' : 'materials'}`}
                         </span>
                       </div>
                       <ChevronDown
@@ -2744,13 +2747,14 @@ export function CoursePlayer() {
                         {(() => {
                           const secRes = getSectionResources(section);
                           const totalSecFiles = getSectionTotalFilesCount(section);
-                          const isEndExpanded = expandedSectionEndResources[section.id] ?? false;
+                          const defaultOpen = section.lessons.length === 0 && totalSecFiles > 0;
+                          const isEndExpanded = expandedSectionEndResources[section.id] ?? defaultOpen;
 
                           return (
                             <div className="border-t border-[var(--border)] bg-[var(--surface-hover)]/40">
                               <button
                                 type="button"
-                                onClick={() => toggleSectionEndResources(section.id)}
+                                onClick={() => toggleSectionEndResources(section.id, defaultOpen)}
                                 className="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--surface-hover)] transition-colors"
                               >
                                 <div className="flex items-center gap-2.5 overflow-hidden">
@@ -3005,10 +3009,12 @@ export function CoursePlayer() {
                       >
                         <div className="space-y-0.5 overflow-hidden">
                           <h4 className="text-xs font-bold text-[var(--text-main)] truncate">
-                            Module {sIdx + 1}: {section.title}
+                            {formatModuleHeading(section.title, sIdx)}
                           </h4>
                           <span className="text-[11px] text-[var(--text-muted)]">
-                            {sectionCompletedCount}/{section.lessons.length} lectures completed
+                            {section.lessons.length > 0
+                              ? `${sectionCompletedCount}/${section.lessons.length} lectures completed`
+                              : `${getSectionTotalFilesCount(section)} study ${getSectionTotalFilesCount(section) === 1 ? 'material' : 'materials'}`}
                           </span>
                         </div>
                         <ChevronDown
@@ -3199,13 +3205,14 @@ export function CoursePlayer() {
                           {(() => {
                             const secRes = getSectionResources(section);
                             const totalSecFiles = getSectionTotalFilesCount(section);
-                            const isEndExpanded = expandedSectionEndResources[section.id] ?? false;
+                            const defaultOpen = section.lessons.length === 0 && totalSecFiles > 0;
+                            const isEndExpanded = expandedSectionEndResources[section.id] ?? defaultOpen;
 
                             return (
                               <div className="border-t border-[var(--border)] bg-[var(--surface-hover)]/40">
                                 <button
                                   type="button"
-                                  onClick={() => toggleSectionEndResources(section.id)}
+                                  onClick={() => toggleSectionEndResources(section.id, defaultOpen)}
                                   className="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--surface-hover)] transition-colors"
                                 >
                                   <div className="flex items-center gap-2.5 overflow-hidden">

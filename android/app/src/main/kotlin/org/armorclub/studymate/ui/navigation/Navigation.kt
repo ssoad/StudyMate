@@ -100,6 +100,7 @@ import org.armorclub.studymate.data.repository.AuthRepository
 import org.armorclub.studymate.data.repository.CourseRepository
 import org.armorclub.studymate.data.repository.EnrollmentRepository
 import org.armorclub.studymate.data.repository.NotesRepository
+import org.armorclub.studymate.data.repository.PrepRepository
 import org.armorclub.studymate.data.repository.ProgressRepository
 import org.armorclub.studymate.data.repository.ThemeMode
 import org.armorclub.studymate.data.repository.ThemeRepository
@@ -117,8 +118,12 @@ import org.armorclub.studymate.ui.screens.FullScreenNotesScreen
 import org.armorclub.studymate.ui.screens.LessonPlayerScreen
 import org.armorclub.studymate.ui.screens.MyLearningScreen
 import org.armorclub.studymate.ui.screens.ProfileScreen
+import org.armorclub.studymate.ui.screens.QuizLaunchPayload
+import org.armorclub.studymate.ui.screens.QuizRunnerScreen
 import org.armorclub.studymate.ui.screens.ResourcesScreen
 import org.armorclub.studymate.ui.screens.SettingsScreen
+import org.armorclub.studymate.ui.screens.StudyPlansScreen
+import org.armorclub.studymate.ui.screens.VivaFlashcardsScreen
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -151,6 +156,10 @@ sealed class Screen(val route: String) {
     }
 
     data object Settings : Screen("settings")
+    data object StudyPlans : Screen("study_plans")
+    data object VivaFlashcards : Screen("viva_flashcards")
+    data object MyLearning : Screen("my_learning")
+    data object QuizRunner : Screen("quiz_runner")
 }
 
 @Composable
@@ -160,6 +169,7 @@ fun AppNavigation(
     notesRepository: NotesRepository,
     progressRepository: ProgressRepository,
     enrollmentRepository: EnrollmentRepository,
+    prepRepository: PrepRepository,
     playerManager: PlayerManager,
     themeRepository: ThemeRepository,
     initialCourseId: String? = null,
@@ -168,6 +178,7 @@ fun AppNavigation(
     val navController = rememberNavController()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var activeQuiz by remember { mutableStateOf<QuizLaunchPayload?>(null) }
 
     val startDestination = Screen.MainContainer.route
 
@@ -255,9 +266,67 @@ fun AppNavigation(
                 authRepository = authRepository,
                 progressRepository = progressRepository,
                 enrollmentRepository = enrollmentRepository,
+                prepRepository = prepRepository,
                 playerManager = playerManager,
-                themeRepository = themeRepository
+                themeRepository = themeRepository,
+                onLaunchQuiz = { payload ->
+                    activeQuiz = payload
+                    navController.navigate(Screen.QuizRunner.route)
+                },
+                onOpenViva = { navController.navigate(Screen.VivaFlashcards.route) },
+                onOpenStudyPlans = { navController.navigate(Screen.StudyPlans.route) },
+                onOpenMyLearning = { navController.navigate(Screen.MyLearning.route) }
             )
+        }
+
+        composable(Screen.StudyPlans.route) {
+            StudyPlansScreen(
+                prepRepository = prepRepository,
+                onBackClick = { navController.popBackStack() },
+                onLaunchQuiz = { payload ->
+                    activeQuiz = payload
+                    navController.navigate(Screen.QuizRunner.route)
+                }
+            )
+        }
+
+        composable(Screen.VivaFlashcards.route) {
+            VivaFlashcardsScreen(
+                prepRepository = prepRepository,
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.MyLearning.route) {
+            MyLearningScreen(
+                courseRepository = courseRepository,
+                authRepository = authRepository,
+                progressRepository = progressRepository,
+                enrollmentRepository = enrollmentRepository,
+                playerManager = playerManager,
+                onCourseClick = { navController.navigate(Screen.CourseDetail.createRoute(it)) },
+                onResumeLessonClick = { c, l -> navController.navigate(Screen.LessonPlayer.createRoute(c, l)) },
+                onOpenDrawer = { navController.popBackStack() },
+                onBrowseCourses = { navController.popBackStack() },
+                onSignIn = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.QuizRunner.route) {
+            val payload = activeQuiz
+            if (payload != null) {
+                QuizRunnerScreen(
+                    title = payload.title,
+                    sourceKind = payload.sourceKind,
+                    paperKey = payload.paperKey,
+                    durationMinutes = payload.durationMinutes,
+                    negativeMark = payload.negativeMark,
+                    questions = payload.questions,
+                    writtenQuestions = payload.written,
+                    prepRepository = prepRepository,
+                    onClose = { navController.popBackStack() }
+                )
+            }
         }
 
         // Settings Screen

@@ -12,6 +12,7 @@ services:
       - ./supabase/local_init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - ./supabase/migrations/20261113_security_hardening.sql:/docker-entrypoint-initdb.d/zz_security_hardening.sql:ro
       - ./supabase/migrations/20261115_payments_and_study_plans.sql:/docker-entrypoint-initdb.d/zz2_payments_and_study_plans.sql:ro
+      - ./supabase/migrations/20261208_prep_hub_and_models.sql:/docker-entrypoint-initdb.d/zz3_prep_hub_and_models.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d studymate"]
       interval: 5s

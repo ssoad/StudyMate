@@ -1149,11 +1149,12 @@ const server = http.createServer(async (req, res) => {
     const stat = fs.statSync(safePath);
     const ext = path.extname(safePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const isNoCacheStatic = ext === '.html' || pathname === '/sw.js' || pathname === '/manifest.json';
     res.writeHead(200, {
       'Content-Type': contentType,
       'Content-Length': stat.size,
       'Accept-Ranges': 'bytes',
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+      'Cache-Control': isNoCacheStatic ? 'no-cache' : 'public, max-age=31536000, immutable',
     });
     if (req.method === 'HEAD') {
       res.end();

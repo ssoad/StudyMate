@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardBody } from '../components/Card';
 import { Button } from '../components/Button';
-import { Users, BookOpen, MessageSquare, PlusCircle, PlayCircle, ShieldCheck } from 'lucide-react';
+import { Users, BookOpen, MessageSquare, PlusCircle, PlayCircle, ShieldCheck, BadgeDollarSign } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { dataService } from '../lib/dataService';
 
 export function AdminDashboard() {
@@ -165,6 +166,25 @@ export function AdminDashboard() {
             <Button onClick={() => window.location.href = '/admin/enrollments'} variant="primary" className="w-full justify-center text-xs font-bold shadow-md shadow-indigo-500/20">
               Review Enrollments
             </Button>
+          </CardBody>
+        </Card>
+
+        <Card className="flex flex-col border border-[var(--border)] hover:border-[var(--primary)] transition-all">
+          <CardHeader className="p-5 border-b border-[var(--border)]">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500">
+                <BadgeDollarSign size={18} />
+              </div>
+              <h3 className="text-base font-bold text-[var(--text-main)]">Pricing & Landing</h3>
+            </div>
+          </CardHeader>
+          <CardBody className="p-5 flex flex-col justify-between flex-1 gap-4">
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+              Configure pricing tiers, discounts, comparison rows, hero copy, testimonials, FAQ items, and upgrade requests.
+            </p>
+            <Link to="/admin/pricing" className="btn btn-secondary w-full justify-center text-xs">
+              Configure Pricing & Site
+            </Link>
           </CardBody>
         </Card>
       </div>

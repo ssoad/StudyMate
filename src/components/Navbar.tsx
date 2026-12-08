@@ -1,9 +1,22 @@
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation, useNavigate, Link } from 'react-router-dom';
 import { 
+  AlertTriangle,
+  Award,
   BookOpen, 
+  Briefcase,
+  CalendarDays,
+  Flame,
+  FolderOpen,
   GraduationCap, 
-  Trophy, 
+  Layers,
+  ListChecks,
+  Newspaper,
+  PenLine,
+  Radio,
+  Timer,
+  Trophy,
+  Target, 
   MessageSquare, 
   LayoutDashboard, 
   ShieldCheck, 
@@ -26,7 +39,12 @@ import {
   Download,
   Moon,
   Sun,
-  Wallet
+  Wallet,
+  Zap,
+  Tag,
+  Sparkles,
+  HelpCircle,
+  Globe,
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useThemeStore } from '../store/themeStore';
@@ -38,6 +56,46 @@ import { supabase } from '../lib/supabase';
 import { dataService, type UserProfile } from '../lib/dataService';
 import { playNotificationChime } from '../lib/notificationSound';
 import { useToastStore } from '../store/toastStore';
+
+interface SidebarItem {
+  name: string;
+  path: string;
+  icon: React.ReactNode;
+  badge?: string;
+  badgeTone?: 'warning' | 'accent';
+}
+
+interface SidebarGroup {
+  label?: string;
+  items: SidebarItem[];
+}
+
+function isNavPathActive(pathname: string, search: string, target: string): boolean {
+  const [targetPath, targetQuery = ''] = target.split('?');
+  if (targetPath === '/') return pathname === '/' && !targetQuery;
+  if (pathname !== targetPath) {
+    if (!targetQuery && targetPath !== '/' && pathname.startsWith(`${targetPath}/`)) {
+      return targetPath !== '/library' && targetPath !== '/exams' && targetPath !== '/resources';
+    }
+    return false;
+  }
+  if (!targetQuery) return true;
+  const curParams = new URLSearchParams(search);
+  const tgtParams = new URLSearchParams(targetQuery);
+  for (const [k, v] of tgtParams.entries()) {
+    const curVal = curParams.get(k);
+    if (curVal !== null) {
+      if (curVal !== v) return false;
+    } else {
+      // Handle default tabs when visiting bare routes
+      if (targetPath === '/exams' && k === 'tab' && v === 'bank' && !curParams.get('tab')) continue;
+      if (targetPath === '/resources' && k === 'tab' && v === 'digests' && !curParams.get('tab')) continue;
+      if (targetPath === '/library' && k === 'course' && v === 'learn' && !curParams.get('course') && !curParams.get('tab')) continue;
+      return false;
+    }
+  }
+  return true;
+}
 
 export function Navbar() {
   const { user, role } = useAuthStore();
@@ -127,33 +185,73 @@ export function Navbar() {
     }
   };
 
-  const navItems = user
+  const navGroups: SidebarGroup[] = user
     ? [
-        { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} /> },
-        { name: 'Courses', path: '/courses', icon: <PlayCircle size={20} /> },
-        { name: 'Study plans', path: '/study-plan', icon: <BookOpen size={20} /> },
-        { name: 'Resources', path: '/resources', icon: <FileText size={20} /> },
-        { name: 'Exams', path: '/exams', icon: <GraduationCap size={20} /> },
-        { name: 'Leaderboard', path: '/leaderboard', icon: <Trophy size={20} /> },
-        { name: 'Discussion', path: '/discussion', icon: <MessageSquare size={20} /> },
+        {
+          items: [{ name: 'Dashboard', path: '/', icon: <LayoutDashboard size={19} /> }],
+        },
+        {
+          label: 'LEARN',
+          items: [
+            { name: 'Video Courses', path: '/courses', icon: <PlayCircle size={19} /> },
+            { name: 'Study Plan', path: '/study-plan', icon: <CalendarDays size={19} /> },
+            { name: 'Syllabus', path: '/library?tab=syllabus', icon: <ListChecks size={19} /> },
+            { name: 'Study Contents', path: '/library?course=learn', icon: <BookOpen size={19} /> },
+            { name: 'AD (ICT) Crash Course', path: '/library?course=bb-ad-ict', icon: <Flame size={19} />, badge: '54', badgeTone: 'warning' },
+            { name: 'News & Digests', path: '/resources?tab=digests', icon: <Newspaper size={19} /> },
+          ],
+        },
+        {
+          label: 'PRACTICE',
+          items: [
+            { name: 'MCQ', path: '/exams?tab=bank', icon: <Target size={19} /> },
+            { name: 'Written', path: '/exams?tab=written', icon: <PenLine size={19} /> },
+            { name: 'Question Bank', path: '/exams?tab=past', icon: <Layers size={19} /> },
+            { name: 'Mock Test', path: '/exams?tab=models', icon: <Timer size={19} /> },
+            { name: 'Live Exams', path: '/exams?tab=live', icon: <Radio size={19} /> },
+            { name: 'My Mistakes', path: '/exams?tab=mistakes', icon: <AlertTriangle size={19} /> },
+            { name: 'Maths Speed Drill', path: '/exams?tab=speed', icon: <Zap size={19} /> },
+            { name: 'Viva Preparation', path: '/resources?tab=viva', icon: <Award size={19} /> },
+          ],
+        },
+        {
+          label: 'COMMUNITY',
+          items: [
+            { name: 'Forum', path: '/discussion', icon: <MessageSquare size={19} /> },
+            { name: 'Jobs & Circulars', path: '/resources?tab=circulars', icon: <Briefcase size={19} /> },
+            { name: 'Community Files', path: '/resources?tab=community', icon: <FolderOpen size={19} /> },
+            { name: 'Leaderboard', path: '/leaderboard', icon: <Trophy size={19} /> },
+            { name: 'Pricing & Plans', path: '/pricing', icon: <Tag size={19} /> },
+            { name: 'Features', path: '/features', icon: <Sparkles size={19} /> },
+            { name: 'FAQ', path: '/faq', icon: <HelpCircle size={19} /> },
+          ],
+        },
       ]
     : [
-        { name: 'Home', path: '/', icon: <LayoutDashboard size={20} /> },
-        { name: 'Courses', path: '/courses', icon: <PlayCircle size={20} /> },
-        { name: 'Study plans', path: '/study-plan', icon: <BookOpen size={20} /> },
+        {
+          items: [
+            { name: 'Home', path: '/landing', icon: <Globe size={19} /> },
+            { name: 'Features', path: '/features', icon: <Sparkles size={19} /> },
+            { name: 'Video Courses', path: '/courses', icon: <PlayCircle size={19} /> },
+            { name: 'Study Plans', path: '/study-plan', icon: <CalendarDays size={19} /> },
+            { name: 'Pricing', path: '/pricing', icon: <Tag size={19} /> },
+            { name: 'FAQ', path: '/faq', icon: <HelpCircle size={19} /> },
+          ],
+        },
       ];
 
-  // Mobile Bottom Bar Primary Tabs (4 items + "More" drawer)
+  // Mobile Bottom Bar Primary Tabs (4 items + "More" drawer matching ARBS flow)
   const mobilePrimaryItems = user
     ? [
         { name: 'Home', path: '/', icon: <LayoutDashboard size={22} /> },
-        { name: 'Courses', path: '/courses', icon: <PlayCircle size={22} /> },
-        { name: 'Plan', path: '/study-plan', icon: <BookOpen size={22} /> },
-        { name: 'Resources', path: '/resources', icon: <FileText size={22} /> },
+        { name: 'Library', path: '/library', icon: <BookOpen size={22} /> },
+        { name: 'Practice', path: '/exams?tab=bank', icon: <Target size={22} /> },
+        { name: 'Jobs', path: '/resources?tab=circulars', icon: <Briefcase size={22} /> },
       ]
     : [
         { name: 'Home', path: '/', icon: <LayoutDashboard size={22} /> },
         { name: 'Courses', path: '/courses', icon: <PlayCircle size={22} /> },
+        { name: 'Plans', path: '/study-plan', icon: <CalendarDays size={22} /> },
         { name: 'Sign in', path: '/login', icon: <LogIn size={22} /> },
       ];
 
@@ -167,6 +265,7 @@ export function Navbar() {
     },
     { name: 'Manage Courses', path: '/admin/courses', icon: <PlayCircle size={18} /> },
     { name: 'Payments', path: '/admin/payments', icon: <Wallet size={18} /> },
+    { name: 'Pricing & Landing', path: '/admin/pricing', icon: <Tag size={18} /> },
     { name: 'Manage Study Plans', path: '/admin/study-plans', icon: <FileText size={18} /> },
     { name: 'Review Resources', path: '/admin/resources', icon: <CheckSquare size={18} /> },
     { name: 'Manage Exams', path: '/admin/exams', icon: <CheckSquare size={18} /> },
@@ -187,7 +286,7 @@ export function Navbar() {
       {/* DESKTOP & TABLET SIDEBAR */}
       <aside className={`desktop-sidebar glass-panel ${isCollapsed ? 'collapsed' : ''}`}>
         <div className="sidebar-logo">
-          <div className="flex items-center gap-2.5 overflow-hidden">
+          <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-2.5 min-w-0'}`}>
             <div className="logo-icon shrink-0 shadow-md shadow-indigo-500/20">
               <GraduationCap size={22} />
             </div>
@@ -200,7 +299,9 @@ export function Navbar() {
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] border border-transparent hover:border-[var(--border)] transition-colors shrink-0"
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!isCollapsed}
+            className="min-w-9 min-h-9 p-1.5 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] border border-transparent hover:border-[var(--border)] transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
             title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
@@ -222,17 +323,36 @@ export function Navbar() {
         </button>
 
         <nav className="sidebar-nav">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={({ isActive }) => `nav-link-item ${isActive ? 'active' : ''}`}
-              end={item.path === '/'}
-              title={item.name}
-            >
-              <span className="shrink-0">{item.icon}</span>
-              <span className="nav-text flex-1 truncate">{item.name}</span>
-            </NavLink>
+          {navGroups.map((group, gIdx) => (
+            <div key={group.label || `grp-${gIdx}`} className="flex flex-col gap-1">
+              {group.label &&
+                (!isCollapsed ? (
+                  <div className="sidebar-admin-title mt-3 mb-0.5 px-3.5 text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                    {group.label}
+                  </div>
+                ) : (
+                  <div className="w-8 h-px bg-[var(--border)] mx-auto my-2 shrink-0" />
+                ))}
+              {group.items.map((item) => {
+                const active = isNavPathActive(location.pathname, location.search, item.path);
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    className={`nav-link-item ${active ? 'active' : ''}`}
+                    title={item.name}
+                  >
+                    <span className="shrink-0">{item.icon}</span>
+                    <span className="nav-text flex-1 truncate">{item.name}</span>
+                    {item.badge && !isCollapsed && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           ))}
 
           {isAdmin && (
@@ -457,11 +577,34 @@ export function Navbar() {
 
               {user && (
                 <>
+                  <p className="menu-group-title">Learn</p>
+                  <div className="menu-group">
+                    <MenuRow to="/courses" onNavigate={() => setMobileMenuOpen(false)} icon={<PlayCircle size={18} />} title="Video Courses" />
+                    <MenuRow to="/study-plan" onNavigate={() => setMobileMenuOpen(false)} icon={<CalendarDays size={18} />} title="Study Plan" />
+                    <MenuRow to="/library?tab=syllabus" onNavigate={() => setMobileMenuOpen(false)} icon={<ListChecks size={18} />} title="Syllabus" />
+                    <MenuRow to="/library?course=learn" onNavigate={() => setMobileMenuOpen(false)} icon={<BookOpen size={18} />} title="Study Contents" />
+                    <MenuRow to="/library?course=bb-ad-ict" onNavigate={() => setMobileMenuOpen(false)} icon={<Flame size={18} />} title="AD (ICT) Crash Course" value="54 lessons" />
+                    <MenuRow to="/resources?tab=digests" onNavigate={() => setMobileMenuOpen(false)} icon={<Newspaper size={18} />} title="News & Digests" />
+                  </div>
+
                   <p className="menu-group-title">Practice</p>
                   <div className="menu-group">
-                    <MenuRow to="/exams" onNavigate={() => setMobileMenuOpen(false)} icon={<GraduationCap size={18} />} title="Exams" />
+                    <MenuRow to="/exams?tab=bank" onNavigate={() => setMobileMenuOpen(false)} icon={<Target size={18} />} title="MCQ Bank" />
+                    <MenuRow to="/exams?tab=written" onNavigate={() => setMobileMenuOpen(false)} icon={<PenLine size={18} />} title="Written Practice" />
+                    <MenuRow to="/exams?tab=past" onNavigate={() => setMobileMenuOpen(false)} icon={<Layers size={18} />} title="Question Bank (Papers)" />
+                    <MenuRow to="/exams?tab=models" onNavigate={() => setMobileMenuOpen(false)} icon={<Timer size={18} />} title="Mock Test Builder" />
+                    <MenuRow to="/exams?tab=live" onNavigate={() => setMobileMenuOpen(false)} icon={<Radio size={18} />} title="Live Exams" />
+                    <MenuRow to="/exams?tab=mistakes" onNavigate={() => setMobileMenuOpen(false)} icon={<AlertTriangle size={18} />} title="My Mistakes" />
+                    <MenuRow to="/exams?tab=speed" onNavigate={() => setMobileMenuOpen(false)} icon={<Zap size={18} />} title="Maths Speed Drill" />
+                    <MenuRow to="/resources?tab=viva" onNavigate={() => setMobileMenuOpen(false)} icon={<Award size={18} />} title="Viva Preparation" />
+                  </div>
+
+                  <p className="menu-group-title">Community</p>
+                  <div className="menu-group">
+                    <MenuRow to="/discussion" onNavigate={() => setMobileMenuOpen(false)} icon={<MessageSquare size={18} />} title="Forum" />
+                    <MenuRow to="/resources?tab=circulars" onNavigate={() => setMobileMenuOpen(false)} icon={<Briefcase size={18} />} title="Jobs & Circulars" />
+                    <MenuRow to="/resources?tab=community" onNavigate={() => setMobileMenuOpen(false)} icon={<FolderOpen size={18} />} title="Community Files" />
                     <MenuRow to="/leaderboard" onNavigate={() => setMobileMenuOpen(false)} icon={<Trophy size={18} />} title="Leaderboard" />
-                    <MenuRow to="/discussion" onNavigate={() => setMobileMenuOpen(false)} icon={<MessageSquare size={18} />} title="Discussion" />
                   </div>
                 </>
               )}

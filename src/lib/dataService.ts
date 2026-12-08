@@ -125,6 +125,59 @@ export interface UserCourseProgress {
   updated_at?: string;
 }
 
+/** Collect unique resources attached anywhere on a course (course, section, or lesson). */
+export function getUniqueCourseResources(course?: Course | null): CourseResource[] {
+  if (!course) return [];
+  const byId = new Map<string, CourseResource>();
+  (course.resources || []).forEach((r) => byId.set(r.id, r));
+  (course.sections || []).forEach((sec) => {
+    (sec.resources || []).forEach((r) => byId.set(r.id, r));
+    (sec.lessons || []).forEach((les) => {
+      (les.resources || []).forEach((r) => byId.set(r.id, r));
+    });
+  });
+  return Array.from(byId.values());
+}
+
+/** Collect unique resources attached directly to a module/section (not scoped to a single lesson). */
+export function getSectionDirectResources(
+  course: Course | null | undefined,
+  section: CourseSection
+): CourseResource[] {
+  const byId = new Map<string, CourseResource>();
+  (section.resources || [])
+    .filter((r) => !r.lesson_id)
+    .forEach((r) => byId.set(r.id, r));
+  (course?.resources || [])
+    .filter((r) => r.section_id === section.id && !r.lesson_id)
+    .forEach((r) => byId.set(r.id, r));
+  return Array.from(byId.values());
+}
+
+/** Collect all unique resources belonging to a module/section (both section-level and lesson-level). */
+export function getSectionAllResources(
+  course: Course | null | undefined,
+  section: CourseSection
+): CourseResource[] {
+  const byId = new Map<string, CourseResource>();
+  getSectionDirectResources(course, section).forEach((r) => byId.set(r.id, r));
+  const lessonIds = new Set((section.lessons || []).map((l) => l.id));
+  (section.lessons || []).forEach((l) => {
+    (l.resources || []).forEach((r) => byId.set(r.id, r));
+  });
+  (course?.resources || [])
+    .filter((r) => r.section_id === section.id || (!!r.lesson_id && lessonIds.has(r.lesson_id)))
+    .forEach((r) => byId.set(r.id, r));
+  return Array.from(byId.values());
+}
+
+/** Format section titles consistently without duplicating an existing "Module N:" prefix. */
+export function formatModuleHeading(title: string, index: number): string {
+  const trimmed = (title || '').trim();
+  if (/^module\s+\d+\b/i.test(trimmed)) return trimmed;
+  return `Module ${index + 1}: ${trimmed}`;
+}
+
 
 export interface Exam {
   id: string;

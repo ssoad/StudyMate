@@ -19,21 +19,36 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -70,6 +85,7 @@ import org.armorclub.studymate.data.model.LeaderboardEntry
 import org.armorclub.studymate.data.repository.AuthRepository
 import org.armorclub.studymate.data.repository.CourseRepository
 import org.armorclub.studymate.data.repository.EnrollmentRepository
+import org.armorclub.studymate.data.repository.PrepRepository
 import org.armorclub.studymate.data.repository.ProgressRepository
 import org.armorclub.studymate.data.repository.ThemeMode
 import org.armorclub.studymate.data.repository.ThemeRepository
@@ -83,8 +99,10 @@ import org.armorclub.studymate.ui.components.SmDialogCard
 import org.armorclub.studymate.ui.components.smDrawerItemColors
 import org.armorclub.studymate.ui.components.smNavBarItemColors
 import org.armorclub.studymate.ui.screens.CourseListScreen
-import org.armorclub.studymate.ui.screens.MyLearningScreen
+import org.armorclub.studymate.ui.screens.PracticeHubScreen
+import org.armorclub.studymate.ui.screens.PrepLibraryScreen
 import org.armorclub.studymate.ui.screens.ProfileScreen
+import org.armorclub.studymate.ui.screens.QuizLaunchPayload
 import org.armorclub.studymate.ui.screens.ResourcesScreen
 import org.armorclub.studymate.ui.theme.AppTheme
 import org.armorclub.studymate.ui.theme.Radius
@@ -92,8 +110,9 @@ import org.armorclub.studymate.ui.theme.Spacing
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Outlined.Home),
-    Resources("Resources", Icons.Outlined.Folder),
-    Learning("Learning", Icons.Outlined.MenuBook),
+    Library("Library", Icons.Outlined.AutoStories),
+    Practice("Practice", Icons.Outlined.Quiz),
+    Resources("Jobs", Icons.Outlined.WorkOutline),
     Account("Account", Icons.Outlined.Person)
 }
 
@@ -106,10 +125,19 @@ internal fun MainShell(
     authRepository: AuthRepository,
     progressRepository: ProgressRepository,
     enrollmentRepository: EnrollmentRepository,
+    prepRepository: PrepRepository,
     playerManager: PlayerManager,
-    themeRepository: ThemeRepository
+    themeRepository: ThemeRepository,
+    onLaunchQuiz: (QuizLaunchPayload) -> Unit,
+    onOpenViva: () -> Unit,
+    onOpenStudyPlans: () -> Unit,
+    onOpenMyLearning: () -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var libraryTrack by rememberSaveable { mutableStateOf("learn") }
+    var practiceTab by rememberSaveable { mutableStateOf("bank") }
+    var practiceSubject by rememberSaveable { mutableStateOf("All") }
+    var resourceSection by rememberSaveable { mutableStateOf("circulars") }
     var dialog by remember { mutableStateOf<InfoDialog?>(null) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -127,6 +155,12 @@ internal fun MainShell(
                 themeRepository = themeRepository,
                 currentTab = tab,
                 onSelectTab = { t -> closeDrawerThen { tab = t } },
+                onOpenLibraryTrack = { tr -> closeDrawerThen { libraryTrack = tr; tab = Tab.Library } },
+                onOpenPracticeTab = { pTab -> closeDrawerThen { practiceTab = pTab; tab = Tab.Practice } },
+                onOpenResourceSection = { sec -> closeDrawerThen { resourceSection = sec; tab = Tab.Resources } },
+                onOpenViva = { closeDrawerThen(onOpenViva) },
+                onOpenStudyPlans = { closeDrawerThen(onOpenStudyPlans) },
+                onOpenMyLearning = { closeDrawerThen(onOpenMyLearning) },
                 onOpenDialog = { d -> closeDrawerThen { dialog = d } },
                 onOpenSettings = { closeDrawerThen { navController.navigate(Screen.Settings.route) } },
                 onSignOut = { closeDrawerThen { authRepository.signOut() } }
@@ -175,7 +209,26 @@ internal fun MainShell(
                             onCourseClick = { navController.navigate(Screen.CourseDetail.createRoute(it)) },
                             onResumeLessonClick = { c, l -> navController.navigate(Screen.LessonPlayer.createRoute(c, l)) },
                             onProfileClick = { tab = Tab.Account },
-                            onOpenDrawer = openDrawer
+                            onOpenDrawer = openDrawer,
+                            prepRepository = prepRepository,
+                            onOpenLibrary = { tr -> libraryTrack = tr; tab = Tab.Library },
+                            onOpenPracticeTab = { pTab -> practiceSubject = "All"; practiceTab = pTab; tab = Tab.Practice },
+                            onOpenViva = onOpenViva,
+                            onOpenStudyPlans = onOpenStudyPlans,
+                            onOpenResourcesSection = { sec -> resourceSection = sec; tab = Tab.Resources }
+                        )
+                        Tab.Library -> PrepLibraryScreen(
+                            prepRepository = prepRepository,
+                            initialTrack = libraryTrack,
+                            onOpenDrawer = openDrawer,
+                            onOpenPracticeForSubject = { subj -> practiceSubject = subj; practiceTab = "bank"; tab = Tab.Practice }
+                        )
+                        Tab.Practice -> PracticeHubScreen(
+                            prepRepository = prepRepository,
+                            initialTab = practiceTab,
+                            initialSubject = practiceSubject,
+                            onOpenDrawer = openDrawer,
+                            onLaunchQuiz = onLaunchQuiz
                         )
                         Tab.Resources -> ResourcesScreen(
                             courseRepository = courseRepository,
@@ -183,19 +236,11 @@ internal fun MainShell(
                             enrollmentRepository = enrollmentRepository,
                             onViewResource = { title, url -> navController.navigate(Screen.DocumentReader.createRoute(title, url)) },
                             onCourseClick = { navController.navigate(Screen.CourseDetail.createRoute(it)) },
-                            onOpenDrawer = openDrawer
-                        )
-                        Tab.Learning -> MyLearningScreen(
-                            courseRepository = courseRepository,
-                            authRepository = authRepository,
-                            progressRepository = progressRepository,
-                            enrollmentRepository = enrollmentRepository,
-                            playerManager = playerManager,
-                            onCourseClick = { navController.navigate(Screen.CourseDetail.createRoute(it)) },
-                            onResumeLessonClick = { c, l -> navController.navigate(Screen.LessonPlayer.createRoute(c, l)) },
                             onOpenDrawer = openDrawer,
-                            onBrowseCourses = { tab = Tab.Home },
-                            onSignIn = { tab = Tab.Account }
+                            prepRepository = prepRepository,
+                            initialSection = resourceSection,
+                            onOpenViva = onOpenViva,
+                            onOpenPracticeTab = { pTab -> practiceTab = pTab; tab = Tab.Practice }
                         )
                         Tab.Account -> ProfileScreen(
                             authRepository = authRepository,
@@ -259,6 +304,12 @@ private fun AppDrawer(
     themeRepository: ThemeRepository,
     currentTab: Tab,
     onSelectTab: (Tab) -> Unit,
+    onOpenLibraryTrack: (String) -> Unit,
+    onOpenPracticeTab: (String) -> Unit,
+    onOpenResourceSection: (String) -> Unit,
+    onOpenViva: () -> Unit,
+    onOpenStudyPlans: () -> Unit,
+    onOpenMyLearning: () -> Unit,
     onOpenDialog: (InfoDialog) -> Unit,
     onOpenSettings: () -> Unit,
     onSignOut: () -> Unit
@@ -272,7 +323,12 @@ private fun AppDrawer(
         drawerContentColor = AppTheme.colors.textPrimary,
         drawerShape = RoundedCornerShape(topEnd = Radius.sheet, bottomEnd = Radius.sheet)
     ) {
-        Column(Modifier.fillMaxWidth().padding(vertical = Spacing.md)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = Spacing.md)
+        ) {
             Row(
                 Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically
@@ -311,9 +367,28 @@ private fun AppDrawer(
             Hairline(Modifier.padding(vertical = Spacing.xs))
 
             DrawerItem("Home", Icons.Outlined.Home, currentTab == Tab.Home) { onSelectTab(Tab.Home) }
-            DrawerItem("My learning", Icons.Outlined.MenuBook, currentTab == Tab.Learning) { onSelectTab(Tab.Learning) }
-            DrawerItem("Resources", Icons.Outlined.Folder, currentTab == Tab.Resources) { onSelectTab(Tab.Resources) }
-            DrawerItem("Practice exams", Icons.Outlined.Assignment) { onOpenDialog(InfoDialog.Exams) }
+
+            DrawerGroupLabel("LEARN")
+            DrawerItem("My Video Courses", Icons.Outlined.MenuBook, onClick = onOpenMyLearning)
+            DrawerItem("Study Plan", Icons.Outlined.CalendarToday, onClick = onOpenStudyPlans)
+            DrawerItem("Syllabus", Icons.Outlined.ListAlt) { onOpenLibraryTrack("syllabus") }
+            DrawerItem("Study Contents", Icons.Outlined.AutoStories, currentTab == Tab.Library) { onOpenLibraryTrack("learn") }
+            DrawerItem("AD (ICT) Crash Course", Icons.Outlined.LocalFireDepartment, badge = "54") { onOpenLibraryTrack("bb-ad-ict") }
+            DrawerItem("News & Digests", Icons.Outlined.Newspaper) { onOpenResourceSection("digests") }
+
+            DrawerGroupLabel("PRACTICE")
+            DrawerItem("MCQ", Icons.Outlined.Quiz, currentTab == Tab.Practice) { onOpenPracticeTab("bank") }
+            DrawerItem("Written", Icons.Outlined.EditNote) { onOpenPracticeTab("written") }
+            DrawerItem("Question Bank", Icons.Outlined.Layers) { onOpenPracticeTab("past") }
+            DrawerItem("Mock Test", Icons.Outlined.Timer) { onOpenPracticeTab("models") }
+            DrawerItem("Live Exams", Icons.Outlined.Quiz) { onOpenPracticeTab("live") }
+            DrawerItem("My Mistakes", Icons.Outlined.WarningAmber) { onOpenPracticeTab("mistakes") }
+            DrawerItem("Maths Speed Drill", Icons.Outlined.Speed) { onOpenPracticeTab("speed") }
+            DrawerItem("Viva Preparation", Icons.Outlined.Style, onClick = onOpenViva)
+
+            DrawerGroupLabel("COMMUNITY")
+            DrawerItem("Jobs & Circulars", Icons.Outlined.WorkOutline, currentTab == Tab.Resources) { onOpenResourceSection("circulars") }
+            DrawerItem("Course Files", Icons.Outlined.Folder) { onOpenResourceSection("files") }
             DrawerItem("Leaderboard", Icons.Outlined.EmojiEvents) { onOpenDialog(InfoDialog.Leaderboard) }
             DrawerItem("Discussion", Icons.Outlined.Forum) { onOpenDialog(InfoDialog.Discussion) }
 
@@ -337,6 +412,16 @@ private fun AppDrawer(
             }
         }
     }
+}
+
+@Composable
+private fun DrawerGroupLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = AppTheme.colors.textMuted,
+        modifier = Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = 2.dp)
+    )
 }
 
 @Composable

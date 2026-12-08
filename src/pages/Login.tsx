@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardHeader, CardBody } from '../components/Card';
 import { Button } from '../components/Button';
 import { supabase } from '../lib/supabase';
@@ -6,11 +7,19 @@ import { useToastStore } from '../store/toastStore';
 import { GraduationCap, Mail, Lock } from 'lucide-react';
 
 export function Login() {
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup'>(
+    searchParams.get('mode') === 'signup' ? 'signup' : 'login'
+  );
   const addToast = useToastStore((state) => state.addToast);
+
+  useEffect(() => {
+    const q = searchParams.get('mode');
+    if (q === 'signup' || q === 'login') setMode(q);
+  }, [searchParams]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -23,7 +23,16 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/Button';
 import { EnrollmentModal } from '../components/EnrollmentModal';
-import { dataService, type Course, type CourseLesson, type CourseEnrollment } from '../lib/dataService';
+import {
+  dataService,
+  getUniqueCourseResources,
+  getSectionDirectResources,
+  getSectionAllResources,
+  type Course,
+  type CourseLesson,
+  type CourseEnrollment,
+  type CourseResource,
+} from '../lib/dataService';
 import { getYouTubeEmbedUrl, extractVideoId } from '../lib/youtube';
 import { useAuthStore } from '../store/authStore';
 import { formatLevel } from '../lib/format';
@@ -126,12 +135,45 @@ export function CourseOverview() {
   if (!course) return null;
 
   const totalLectures = course.sections?.reduce((acc, s) => acc + (s.lessons?.length || 0), 0) || 0;
-  const totalResources = (course.resources?.length || 0) + (course.sections?.reduce((acc, s) => acc + s.lessons.reduce((lacc, l) => lacc + (l.resources?.length || 0), 0), 0) || 0);
+  const allCourseResources = getUniqueCourseResources(course);
+  const totalResources = allCourseResources.length;
   const isAdmin =
     role === 'admin';
   const isApproved = isAdmin || enrollment?.status === 'approved';
   const isPending = enrollment?.status === 'pending';
   const isRejected = enrollment?.status === 'rejected';
+
+  const renderResourceAction = (res: CourseResource) => {
+    if (!isApproved) {
+      return (
+        <span title="Enroll to unlock" className="text-[var(--text-muted)]">
+          <Lock size={14} />
+        </span>
+      );
+    }
+    return isAdmin ? (
+      <a
+        href={res.file_url}
+        download
+        target="_blank"
+        rel="noreferrer"
+        className="p-1.5 rounded-lg bg-[var(--surface)] hover:text-indigo-500 text-[var(--text-muted)] border border-[var(--border)] transition-colors"
+        title="Download Note (Admin Only)"
+      >
+        <Download size={14} />
+      </a>
+    ) : (
+      <a
+        href={res.file_url}
+        target="_blank"
+        rel="noreferrer"
+        className="p-1.5 rounded-lg bg-[var(--surface)] hover:text-indigo-500 text-[var(--text-muted)] border border-[var(--border)] transition-colors"
+        title="Read Online in Browser"
+      >
+        <Eye size={14} />
+      </a>
+    );
+  };
 
   // Find first previewable lesson for hero preview button
   const firstPreviewLesson = course.sections?.[0]?.lessons?.[0] || null;
@@ -404,7 +446,11 @@ export function CourseOverview() {
             course.sections.map((section, sIdx) => {
               const isExpanded = expandedSections[section.id];
               const sectionLessons = section.lessons || [];
-              const sectionPdfs = sectionLessons.reduce((acc, l) => acc + (l.resources?.length || 0), 0);
+              const sectionDirectResources = getSectionDirectResources(course, section);
+              const sectionPdfs = getSectionAllResources(course, section).length;
+              const subtitleParts: string[] = [];
+              if (sectionLessons.length > 0) subtitleParts.push(`${sectionLessons.length} Lecture${sectionLessons.length === 1 ? '' : 's'}`);
+              if (sectionPdfs > 0) subtitleParts.push(`${sectionPdfs} Study Note${sectionPdfs === 1 ? '' : 's'}/PDF${sectionPdfs === 1 ? '' : 's'}`);
 
               return (
                 <div
@@ -417,7 +463,7 @@ export function CourseOverview() {
                     className="p-5 flex items-center justify-between cursor-pointer hover:bg-[var(--surface-hover)] transition-colors select-none"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-500 font-bold text-xs flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-500 font-bold text-xs flex items-center justify-center shrink-0">
                         {sIdx + 1}
                       </div>
                       <div>
@@ -425,7 +471,7 @@ export function CourseOverview() {
                           {section.title}
                         </h3>
                         <p className="text-xs text-[var(--text-muted)]">
-                          {sectionLessons.length} Lectures {sectionPdfs > 0 && `• ${sectionPdfs} PDF Notes`}
+                          {subtitleParts.length > 0 ? subtitleParts.join(' • ') : 'No items yet'}
                         </p>
                       </div>
                     </div>
@@ -434,7 +480,7 @@ export function CourseOverview() {
                     </div>
                   </div>
 
-                  {/* LECTURES LIST */}
+                  {/* LECTURES & MODULE NOTES LIST */}
                   {isExpanded && (
                     <div className="border-t border-[var(--border)] divide-y divide-[var(--border)] bg-[var(--surface)]/50">
                       {sectionLessons.map((lesson, lIdx) => {
@@ -499,6 +545,38 @@ export function CourseOverview() {
                           </div>
                         );
                       })}
+                      {sectionDirectResources.map((res, rIdx) => (
+                        <div
+                          key={res.id}
+                          className="p-4 sm:px-6 flex items-center justify-between gap-4 hover:bg-[var(--surface-hover)] transition-colors bg-[var(--surface)]/80"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="text-pink-500 flex-shrink-0">
+                              <FileText size={16} />
+                            </div>
+                            <span className="text-xs font-mono text-[var(--text-muted)]">
+                              {sIdx + 1}.N{rIdx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <span className="text-sm font-medium text-[var(--text-main)] block truncate">
+                                {res.title}
+                              </span>
+                              {res.description && (
+                                <span className="text-[11px] text-[var(--text-muted)] block truncate">
+                                  {res.description}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 flex-shrink-0">
+                            <span className="hidden sm:inline-flex items-center text-[11px] font-semibold text-pink-600 dark:text-pink-400 bg-pink-500/10 px-2 py-0.5 rounded-md border border-pink-500/20 uppercase">
+                              {res.resource_type} {res.file_size ? `• ${res.file_size}` : ''}
+                            </span>
+                            {renderResourceAction(res)}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -529,41 +607,14 @@ export function CourseOverview() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2">
             {/* Show top preview resources */}
-            {course.sections?.flatMap((s) => s.lessons).flatMap((l) => l.resources || []).slice(0, 6).map((res) => (
+            {allCourseResources.slice(0, 6).map((res) => (
               <div
                 key={res.id}
                 className="p-3 rounded-2xl bg-[var(--surface-hover)] border border-[var(--border)] flex items-center gap-3 text-xs"
               >
                 <FileText size={18} className="text-pink-500 flex-shrink-0" />
                 <span className="font-medium text-[var(--text-main)] truncate flex-1">{res.title}</span>
-                {isApproved ? (
-                  isAdmin ? (
-                    <a
-                      href={res.file_url}
-                      download
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-1.5 rounded-lg bg-[var(--surface)] hover:text-indigo-500 text-[var(--text-muted)] border border-[var(--border)] transition-colors"
-                      title="Download Note (Admin Only)"
-                    >
-                      <Download size={14} />
-                    </a>
-                  ) : (
-                    <a
-                      href={res.file_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-1.5 rounded-lg bg-[var(--surface)] hover:text-indigo-500 text-[var(--text-muted)] border border-[var(--border)] transition-colors"
-                      title="Read Online in Browser"
-                    >
-                      <Eye size={14} />
-                    </a>
-                  )
-                ) : (
-                  <span title="Enroll to unlock">
-                    <Lock size={14} className="text-[var(--text-muted)]" />
-                  </span>
-                )}
+                {renderResourceAction(res)}
               </div>
             ))}
           </div>
@@ -594,7 +645,7 @@ export function CourseOverview() {
           <div className="p-4 rounded-2xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
             <h4 className="font-bold text-[var(--text-main)]">Can I watch videos offline or stream them fast?</h4>
             <p className="text-[var(--text-muted)] leading-relaxed">
-              All 45 lectures are hosted locally with high-performance HTTP 206 range-seeking streaming, allowing instant scrubbing and buffering without lag.
+              All {totalLectures > 0 ? totalLectures : 'course'} lectures are hosted locally with high-performance HTTP 206 range-seeking streaming, allowing instant scrubbing and buffering without lag.
             </p>
           </div>
         </div>

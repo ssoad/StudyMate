@@ -8,8 +8,12 @@ const named = <T extends string>(loader: () => Promise<Record<T, React.Component
   lazy(() => loader().then((m) => ({ default: m[name] })));
 
 const Dashboard = named(() => import('./pages/Dashboard'), 'Dashboard');
+const Features = named(() => import('./pages/Features'), 'Features');
+const Pricing = named(() => import('./pages/Pricing'), 'Pricing');
+const Faq = named(() => import('./pages/Faq'), 'Faq');
 const StudyPlans = named(() => import('./pages/StudyPlans'), 'StudyPlans');
 const StudyPlanDetail = named(() => import('./pages/StudyPlanDetail'), 'StudyPlanDetail');
+const StudyPlanDayWorkspace = named(() => import('./pages/StudyPlanDayWorkspace'), 'StudyPlanDayWorkspace');
 const StudyPlanEditor = named(() => import('./pages/StudyPlanEditor'), 'StudyPlanEditor');
 const StudyPlanJoin = named(() => import('./pages/StudyPlanJoin'), 'StudyPlanJoin');
 const Exams = named(() => import('./pages/Exams'), 'Exams');
@@ -18,6 +22,7 @@ const Leaderboard = named(() => import('./pages/Leaderboard'), 'Leaderboard');
 const Discussion = named(() => import('./pages/Discussion'), 'Discussion');
 const Login = named(() => import('./pages/Login'), 'Login');
 const Profile = named(() => import('./pages/Profile'), 'Profile');
+const PrepLibrary = named(() => import('./pages/PrepLibrary'), 'PrepLibrary');
 const Resources = named(() => import('./pages/Resources'), 'Resources');
 const Courses = named(() => import('./pages/Courses'), 'Courses');
 const CourseOverview = named(() => import('./pages/CourseOverview'), 'CourseOverview');
@@ -31,6 +36,7 @@ const AdminResources = named(() => import('./pages/admin/AdminResources'), 'Admi
 const AdminUsers = named(() => import('./pages/admin/AdminUsers'), 'AdminUsers');
 const AdminCourses = named(() => import('./pages/admin/AdminCourses'), 'AdminCourses');
 const AdminPayments = named(() => import('./pages/admin/AdminPayments'), 'AdminPayments');
+const AdminPricing = named(() => import('./pages/admin/AdminPricing'), 'AdminPricing');
 const BackgroundEvaluator = lazy(() => import('./components/BackgroundEvaluator'));
 
 import { hasSupabaseKeys, supabase } from './lib/supabase';
@@ -146,6 +152,16 @@ function App() {
             <Route path="/" element={user ? <Layout /> : <Landing />}>
               {user && <Route index element={<Dashboard />} />}
             </Route>
+            <Route path="/landing" element={<Landing />} />
+            <Route path="/features" element={user ? <Layout /> : <Features />}>
+              {user && <Route index element={<Features />} />}
+            </Route>
+            <Route path="/pricing" element={user ? <Layout /> : <Pricing />}>
+              {user && <Route index element={<Pricing />} />}
+            </Route>
+            <Route path="/faq" element={user ? <Layout /> : <Faq />}>
+              {user && <Route index element={<Faq />} />}
+            </Route>
 
             <Route element={<Layout />}>
               {/* Public */}
@@ -160,6 +176,7 @@ function App() {
               <Route path="/study-plan/new" element={<RequireAuth><StudyPlanEditor /></RequireAuth>} />
               <Route path="/study-plan/join/:code" element={<StudyPlanJoin />} />
               <Route path="/study-plan/:id" element={<StudyPlanDetail />} />
+              <Route path="/study-plan/:id/day/:dayNumber" element={<StudyPlanDayWorkspace />} />
               <Route path="/study-plan/:id/edit" element={<RequireAuth><StudyPlanEditor /></RequireAuth>} />
               <Route path="/exams" element={<RequireAuth><Exams /></RequireAuth>} />
               <Route path="/exams/:id" element={<RequireAuth><TakeExam /></RequireAuth>} />
@@ -167,6 +184,8 @@ function App() {
               <Route path="/discussion" element={<RequireAuth><Discussion /></RequireAuth>} />
               <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
               <Route path="/resources" element={<RequireAuth><Resources /></RequireAuth>} />
+              <Route path="/library" element={<RequireAuth><PrepLibrary /></RequireAuth>} />
+              <Route path="/syllabus" element={<RequireAuth><PrepLibrary /></RequireAuth>} />
 
               {/* Admins */}
               <Route path="/admin" element={<RequireAuth admin><AdminDashboard /></RequireAuth>} />
@@ -178,6 +197,7 @@ function App() {
               <Route path="/admin/resources" element={<RequireAuth admin><AdminResources /></RequireAuth>} />
               <Route path="/admin/users" element={<RequireAuth admin><AdminUsers /></RequireAuth>} />
               <Route path="/admin/payments" element={<RequireAuth admin><AdminPayments /></RequireAuth>} />
+              <Route path="/admin/pricing" element={<RequireAuth admin><AdminPricing /></RequireAuth>} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

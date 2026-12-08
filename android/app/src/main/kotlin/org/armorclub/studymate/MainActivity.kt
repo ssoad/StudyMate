@@ -31,6 +31,7 @@ import org.armorclub.studymate.data.repository.AuthRepository
 import org.armorclub.studymate.data.repository.CourseRepository
 import org.armorclub.studymate.data.repository.EnrollmentRepository
 import org.armorclub.studymate.data.repository.NotesRepository
+import org.armorclub.studymate.data.repository.PrepRepository
 import org.armorclub.studymate.data.repository.ProgressRepository
 import org.armorclub.studymate.data.repository.ThemeMode
 import org.armorclub.studymate.data.repository.ThemeRepository
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var notesRepository: NotesRepository
     private lateinit var progressRepository: ProgressRepository
     private lateinit var enrollmentRepository: EnrollmentRepository
+    private lateinit var prepRepository: PrepRepository
     private lateinit var playerManager: PlayerManager
     private lateinit var themeRepository: ThemeRepository
 
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
         notesRepository = NotesRepository(this)
         progressRepository = ProgressRepository(this, courseRepository, authRepository)
         enrollmentRepository = EnrollmentRepository(this, courseRepository, authRepository)
+        prepRepository = PrepRepository(this, courseRepository, authRepository)
         playerManager = PlayerManager.getInstance(this)
         themeRepository = ThemeRepository(this)
         lifecycleScope.launch { authRepository.validateSession() }
@@ -98,6 +101,7 @@ class MainActivity : ComponentActivity() {
                         notesRepository = notesRepository,
                         progressRepository = progressRepository,
                         enrollmentRepository = enrollmentRepository,
+                        prepRepository = prepRepository,
                         playerManager = playerManager,
                         themeRepository = themeRepository,
                         initialCourseId = initialCourseId,

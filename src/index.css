@@ -71,7 +71,9 @@
     --surface: #ffffff;
     --surface-hover: #f4f4f5;
     --text-main: #18181b;
+    --text: var(--text-main);
     --text-muted: #71717a;
+    --bg: var(--background);
     --border: #e4e4e7;
     --error: #dc2626;
     --glass-bg: rgba(255, 255, 255, 0.92);
@@ -106,7 +108,9 @@
     --surface: #18181b;
     --surface-hover: #27272a;
     --text-main: #fafafa;
+    --text: var(--text-main);
     --text-muted: #a1a1aa;
+    --bg: var(--background);
     --border: #27272a;
     --error: #f87171;
     --glass-bg: rgba(24, 24, 27, 0.92);
@@ -394,10 +398,12 @@
   }
 
   .sidebar-shell:not(.sidebar-force-expanded) .desktop-sidebar .sidebar-logo {
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
     padding: 0.25rem 0;
     margin-bottom: 1.25rem;
-    gap: 0;
+    gap: 0.625rem;
   }
 
   .sidebar-shell:not(.sidebar-force-expanded) .desktop-sidebar .nav-link-item {
@@ -474,10 +480,12 @@
 }
 
 .desktop-sidebar.collapsed .sidebar-logo {
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
   padding: 0.25rem 0;
-  margin-bottom: 1.5rem;
-  gap: 0;
+  margin-bottom: 1.25rem;
+  gap: 0.625rem;
 }
 
 .desktop-sidebar.collapsed .nav-link-item {
@@ -1081,4 +1089,267 @@ html, body {
     bottom: calc(var(--mobile-nav-h) + var(--safe-bottom));
     padding-bottom: 0.75rem;
   }
+}
+
+/* Prep Lesson Diagrams (ARBS inline SVG figures) */
+.prep-svg-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto !important;
+  max-width: 100%;
+  color: var(--text-main);
+  font-family: var(--font-sans);
+}
+
+.prep-svg-diagram .f-ink { fill: var(--text-main); }
+.prep-svg-diagram .f-on { fill: #ffffff; }
+.prep-svg-diagram .f-mute { fill: var(--text-muted); }
+.prep-svg-diagram .f-net { fill: #4f5bd5; }
+.prep-svg-diagram text.f-net { fill: #3b44a3; }
+.prep-svg-diagram .f-net2 { fill: #0f766e; }
+.prep-svg-diagram .f-host { fill: #d97706; }
+.prep-svg-diagram text.f-host { fill: #b45309; }
+.prep-svg-diagram .f-ok { fill: #16a34a; }
+.prep-svg-diagram .f-bad { fill: #dc2626; }
+.prep-svg-diagram .f-line {
+  fill: none;
+  stroke: #94a3b8;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.prep-svg-diagram .f-hostline {
+  fill: none;
+  stroke: #d97706;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.prep-svg-diagram .f-pre {
+  fill: none;
+  stroke: #64748b;
+}
+.prep-svg-diagram .f-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.dark .prep-svg-diagram .f-net { fill: #4f5bd5; }
+.dark .prep-svg-diagram text.f-net { fill: #818cf8; }
+.dark .prep-svg-diagram .f-net2 { fill: #0f766e; }
+.dark .prep-svg-diagram text.f-net2 { fill: #2dd4bf; }
+.dark .prep-svg-diagram .f-host { fill: #f59e0b; }
+.dark .prep-svg-diagram text.f-host { fill: #fbbf24; }
+.dark .prep-svg-diagram .f-ok { fill: #22c55e; }
+.dark .prep-svg-diagram .f-bad { fill: #f87171; }
+.dark .prep-svg-diagram .f-line { stroke: #71717a; }
+.dark .prep-svg-diagram .f-hostline { stroke: #fbbf24; }
+.dark .prep-svg-diagram .f-pre { stroke: #a1a1aa; }
+
+/* =========================================================================
+   Marketing & Public Site Patterns (Modern Web Guidance)
+   ========================================================================= */
+html {
+  scroll-padding-top: 5.5rem;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* State-aware sticky header with scroll-state progressive enhancement + .is-stuck fallback */
+.mwg-sticky-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+}
+
+@supports (container-type: scroll-state) {
+  .mwg-sticky-wrap {
+    container-type: scroll-state;
+    container-name: marketing-header;
+  }
+  @container marketing-header scroll-state(stuck: top) {
+    .mwg-sticky-bar {
+      background-color: color-mix(in oklab, var(--surface) 88%, transparent);
+      border-bottom-color: var(--border);
+      box-shadow: var(--shadow-md);
+    }
+  }
+}
+
+.mwg-sticky-wrap.is-stuck .mwg-sticky-bar {
+  background-color: color-mix(in oklab, var(--surface) 88%, transparent);
+  border-bottom-color: var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+/* Accessible <details> FAQ Accordion with intrinsic-size animation & marker rotation */
+.mwg-accordion details {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  transition: border-color var(--transition-fast);
+}
+
+.mwg-accordion details[open] {
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+}
+
+.mwg-accordion summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.85rem;
+  cursor: pointer;
+  padding: 1rem 1.25rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.mwg-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.mwg-accordion summary::before {
+  content: "";
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  flex-shrink: 0;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  rotate: -45deg;
+  transform-origin: center;
+  margin-inline-end: 0.35rem;
+}
+
+.mwg-accordion details[open] > summary::before {
+  rotate: 45deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mwg-accordion summary::before {
+    transition: rotate 0.2s ease;
+  }
+}
+
+.mwg-accordion details::details-content {
+  overflow: clip;
+  contain: layout;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  .mwg-accordion details::details-content {
+    interpolate-size: allow-keywords;
+  }
+  .mwg-accordion details:not([open])::details-content {
+    block-size: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mwg-accordion details::details-content {
+      transition: block-size, content-visibility, display;
+      transition-duration: 0.25s;
+      transition-timing-function: ease-in-out;
+      transition-behavior: allow-discrete;
+    }
+  }
+}
+
+/* Decorative scroll-entry reveal (progressive enhancement) */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes mwg-card-enter {
+      from {
+        opacity: 0.4;
+        translate: 0 18px;
+      }
+      to {
+        opacity: 1;
+        translate: 0 0;
+      }
+    }
+    .mwg-scroll-reveal {
+      animation: mwg-card-enter auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
+  }
+}
+
+/* Reader scroll progress bar (progressive enhancement per Modern Web Guidance) */
+.mwg-reading-progress {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  inline-size: 100%;
+  block-size: 4px;
+  z-index: 120;
+  pointer-events: none;
+}
+
+.mwg-reading-progress-fill {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background: linear-gradient(90deg, var(--primary), #10b981);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--read-progress, 0.04));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes mwg-grow-reading-progress {
+      from {
+        transform: scaleX(0.04);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+    .mwg-reading-progress-fill {
+      animation-name: mwg-grow-reading-progress;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+/* Reader Table of Contents Scrollspy (CSS scroll-target-group + IntersectionObserver fallback) */
+.mwg-toc-nav {
+  scroll-target-group: auto;
+}
+
+.mwg-toc-nav a:is(:target-current, .target-current) {
+  color: var(--primary);
+  font-weight: 600;
+  border-inline-start-color: var(--primary);
+  background-color: var(--primary-soft);
+}
+
+/* Balanced headings & pretty running prose */
+.mwg-prose :is(h1, h2, h3, h4) {
+  text-wrap: balance;
+}
+
+.mwg-prose p {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  font-size: var(--prose-text, 0.96875rem);
+  line-height: var(--prose-leading, 1.72);
+}
+
+.mwg-prose li {
+  font-size: var(--prose-text, 0.96875rem);
+  line-height: var(--prose-leading, 1.72);
 }

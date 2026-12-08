@@ -1,5 +1,5 @@
 // StudyMate Progressive Web App Service Worker
-const CACHE_NAME = 'studymate-pwa-v1';
+const CACHE_NAME = 'studymate-pwa-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

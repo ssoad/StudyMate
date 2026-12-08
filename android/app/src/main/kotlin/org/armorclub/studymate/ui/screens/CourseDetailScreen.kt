@@ -374,8 +374,16 @@ fun CourseDetailScreen(
                                 )
                             }
                             Text(section.title, style = MaterialTheme.typography.titleSmall, color = AppTheme.colors.textPrimary)
+                            val metaLabel = when {
+                                section.lessons.isEmpty() && section.resources.isNotEmpty() ->
+                                    "${section.resources.size} ${if (section.resources.size == 1) "study file" else "study files"}"
+                                section.resources.isNotEmpty() ->
+                                    "${section.lessons.size} lessons · ${section.resources.size} notes" + if (isApproved) " · $doneInSection done" else ""
+                                else ->
+                                    "${section.lessons.size} lessons" + if (isApproved) " · $doneInSection done" else ""
+                            }
                             Text(
-                                "${section.lessons.size} lessons" + if (isApproved) " · $doneInSection done" else "",
+                                metaLabel,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isApproved && doneInSection == section.lessons.size && section.lessons.isNotEmpty())
                                     AppTheme.colors.success else AppTheme.colors.textSecondary

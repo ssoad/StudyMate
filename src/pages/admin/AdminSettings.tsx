@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardBody } from '../../components/Card';
 import { Button } from '../../components/Button';
-import { Settings, Save, Cpu, Key, Database, LayoutTemplate, Activity, ChevronDown, Globe, Code } from 'lucide-react';
+import { Settings, Save, Cpu, Key, Database, LayoutTemplate, Activity, ChevronDown, Globe, Code, BadgeDollarSign, ExternalLink } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { dataService, type SystemSetting } from '../../lib/dataService';
 import { useToastStore } from '../../store/toastStore';
 
@@ -59,11 +60,21 @@ export function AdminSettings() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-1 mb-4">
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Settings className="text-[var(--primary)]" /> System Settings
-        </h1>
-        <p className="text-muted text-sm">Configure global application preferences and AI integrations.</p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Settings className="text-[var(--primary)]" /> System Settings
+          </h1>
+          <p className="text-muted text-sm">Configure global application preferences and AI integrations.</p>
+        </div>
+        <Link
+          to="/admin/pricing"
+          className="btn btn-secondary btn-sm inline-flex items-center gap-2 self-start sm:self-auto"
+        >
+          <BadgeDollarSign size={16} className="text-[var(--primary)]" />
+          Pricing & Landing Configurator
+          <ExternalLink size={13} />
+        </Link>
       </div>
 
       {loading ? (

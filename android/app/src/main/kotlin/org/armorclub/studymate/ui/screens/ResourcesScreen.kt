@@ -62,6 +62,7 @@ import org.armorclub.studymate.data.model.CourseResource
 import org.armorclub.studymate.data.repository.AuthRepository
 import org.armorclub.studymate.data.repository.CourseRepository
 import org.armorclub.studymate.data.repository.EnrollmentRepository
+import org.armorclub.studymate.data.repository.PrepRepository
 import org.armorclub.studymate.ui.components.EmptyState
 import org.armorclub.studymate.ui.components.EnrollmentDialog
 import org.armorclub.studymate.ui.components.FilterPill
@@ -77,6 +78,7 @@ import org.armorclub.studymate.ui.theme.Spacing
 import java.io.File
 
 private enum class TypeFilter(val label: String) { All("All"), Pdf("PDFs"), Image("Images"), Link("Links") }
+private enum class ResourceSection(val label: String) { Digests("Digests"), Circulars("Jobs"), Files("Course Files") }
 
 /** A collapsible block of files that belong to one course section (or a course's general files). */
 private data class ResourceGroup(
@@ -130,12 +132,25 @@ fun ResourcesScreen(
     enrollmentRepository: EnrollmentRepository,
     onViewResource: (title: String, fileUrl: String) -> Unit,
     onCourseClick: (String) -> Unit = {},
-    onOpenDrawer: () -> Unit = {}
+    onOpenDrawer: () -> Unit = {},
+    prepRepository: PrepRepository? = null,
+    initialSection: String = "circulars",
+    onOpenViva: () -> Unit = {},
+    onOpenPracticeTab: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentUser by authRepository.currentUser.collectAsState()
     val enrollments by enrollmentRepository.enrollments.collectAsState()
+    var section by rememberSaveable(initialSection) {
+        mutableStateOf(
+            when {
+                prepRepository == null || initialSection == "files" -> ResourceSection.Files
+                initialSection == "circulars" -> ResourceSection.Circulars
+                else -> ResourceSection.Digests
+            }
+        )
+    }
 
     var courses by remember { mutableStateOf<List<Course>>(emptyList()) }
     var resources by remember { mutableStateOf<List<CourseResource>>(emptyList()) }
@@ -214,19 +229,41 @@ fun ResourcesScreen(
     ) {
         ScreenHeader(
             title = "Resources",
-            subtitle = if (resources.isNotEmpty()) "${resources.size} notes and files" else null,
+            subtitle = when (section) {
+                ResourceSection.Digests -> "Daily News Digests"
+                ResourceSection.Circulars -> "95 Job Circulars"
+                ResourceSection.Files -> if (resources.isNotEmpty()) "${resources.size} notes and files" else null
+            },
             leading = {
                 IconButton(onClick = onOpenDrawer) {
                     Icon(Icons.Outlined.Menu, contentDescription = "Open menu", tint = AppTheme.colors.textPrimary)
                 }
             }
         )
-        SearchField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = "Search notes and files",
-            modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs)
-        )
+        if (prepRepository != null) {
+            Row(
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.gutter, vertical = Spacing.xxs),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                FilterPill("Jobs & Circulars", section == ResourceSection.Circulars, { section = ResourceSection.Circulars })
+                FilterPill("Daily Digests", section == ResourceSection.Digests, { section = ResourceSection.Digests })
+                FilterPill("Viva Prep", false, onOpenViva)
+                FilterPill("Course Files", section == ResourceSection.Files, { section = ResourceSection.Files })
+            }
+        }
+        if (prepRepository != null && section == ResourceSection.Digests) {
+            PrepDigestsSection(prepRepository = prepRepository, onOpenPdf = onViewResource)
+        } else if (prepRepository != null && section == ResourceSection.Circulars) {
+            PrepCircularsSection(prepRepository = prepRepository, onOpenPdf = onViewResource, onOpenPracticeTab = onOpenPracticeTab)
+        } else {
+            SearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Search notes and files",
+                modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs)
+            )
         Row(
             Modifier
                 .horizontalScroll(rememberScrollState())
@@ -311,6 +348,7 @@ fun ResourcesScreen(
                     }
                 }
             }
+        }
         }
     }
 
