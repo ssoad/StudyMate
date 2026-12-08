@@ -284,6 +284,31 @@ async function withLessonOutline<T extends { id: string; sections?: any[] }>(cou
   }
 }
 
+/**
+ * Playlist links live in course_playlists, which only returns rows for admins and
+ * students who can open the course. Copy them onto the course objects.
+ */
+async function withPlaylists<T extends { id: string; youtube_playlist_url?: string; youtube_playlist_id?: string }>(courses: T[]): Promise<T[]> {
+  if (!supabase || courses.length === 0) return courses;
+  try {
+    const { data, error } = await supabase
+      .from('course_playlists')
+      .select('course_id, youtube_playlist_url, youtube_playlist_id')
+      .in('course_id', courses.map((c) => c.id));
+    if (error || !data || data.length === 0) return courses;
+    const byCourse = new Map((data as any[]).map((p) => [p.course_id, p]));
+    return courses.map((c) => {
+      const p = byCourse.get(c.id);
+      return p
+        ? { ...c, youtube_playlist_url: p.youtube_playlist_url ?? undefined, youtube_playlist_id: p.youtube_playlist_id ?? undefined }
+        : c;
+    });
+  } catch (e) {
+    console.warn('Course playlist query failed:', e);
+    return courses;
+  }
+}
+
 export const dataService = {
   // Stats
   getStats: async () => {
@@ -495,7 +520,7 @@ export const dataService = {
               lessons: (s.lessons || []).sort((la: any, lb: any) => la.order_index - lb.order_index)
             }))
           }));
-          return withLessonOutline(formatted);
+          return withPlaylists(await withLessonOutline(formatted));
         }
       }
     } catch (e) {
@@ -522,7 +547,7 @@ export const dataService = {
             ...s,
             lessons: (s.lessons || []).sort((la: any, lb: any) => la.order_index - lb.order_index)
           }));
-          const [withOutline] = await withLessonOutline([{ ...data, sections: sortedSections }]);
+          const [withOutline] = await withPlaylists(await withLessonOutline([{ ...data, sections: sortedSections }]));
           return withOutline;
         }
       }
