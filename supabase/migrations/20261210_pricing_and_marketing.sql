@@ -193,18 +193,18 @@ VALUES
   (
     'complete-batch',
     'All-Access Batch',
-    'Everything in Pro plus instructor video courses, handwritten PDFs & mock reviews.',
+    'Everything in Pro plus handwritten PDFs, written evaluation & mock reviews. Video courses are sold separately.',
     'COMPLETE BUNDLE',
     '৳',
     790, 1990, 3990,
     1100, 2750, 5500,
     'Best for AD (ICT), Bank Officer & Govt IT cohorts',
-    'Browse Video Cohorts',
-    '/courses',
+    'Get All-Access',
+    '#checkout',
     '[
       {"text": "Everything included in Pro Exam Prep", "included": true},
-      {"text": "Full HD video lectures with timestamped notes", "included": true},
-      {"text": "Downloadable lecture handouts & slides", "included": true},
+      {"text": "Handwritten PDF notes for every subject", "included": true},
+      {"text": "Downloadable handouts & slides", "included": true},
       {"text": "Subject-wise written evaluation & priority support", "included": true},
       {"text": "Custom AI study planner & exam simulator", "included": true},
       {"text": "Direct instructor Q&A & cohort updates", "included": true}
@@ -225,7 +225,7 @@ VALUES (
     {"category": "Question Bank", "feature": "Past Papers & Weighted Live Mocks (397 papers)", "values": {"free-starter": "2 samples", "pro-exam-sprint": "All 397 papers", "complete-batch": "All 397 papers"}},
     {"category": "Question Bank", "feature": "Written Practice & Model Guides (7,283 questions)", "values": {"free-starter": "Preview", "pro-exam-sprint": true, "complete-batch": true}},
     {"category": "Library & Viva", "feature": "Study Library, AD Crash Course & 250 Viva Cards", "values": {"free-starter": "Sample chapters", "pro-exam-sprint": true, "complete-batch": true}},
-    {"category": "Video Courses", "feature": "HD Video Courses, Handouts & Timestamped Notes", "values": {"free-starter": "Free preview lessons", "pro-exam-sprint": "Add-on per course", "complete-batch": "Full Access"}},
+    {"category": "Video Courses", "feature": "HD Video Courses, Handouts & Timestamped Notes", "values": {"free-starter": "Free preview lessons", "pro-exam-sprint": "Sold separately", "complete-batch": "Sold separately"}},
     {"category": "Platform", "feature": "Android Native App Offline Video & Lesson Sync", "values": {"free-starter": true, "pro-exam-sprint": true, "complete-batch": true}}
   ]'::jsonb,
   '[
