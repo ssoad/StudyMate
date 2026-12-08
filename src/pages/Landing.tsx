@@ -114,7 +114,7 @@ export function Landing() {
   const [previewTab, setPreviewTab] = useState<'plan' | 'practice' | 'library'>('plan');
 
   useEffect(() => {
-    document.title = 'StudyMate | Structured Exam Preparation & Video Cohorts';
+    document.title = 'StudyMate | Structured Exam Preparation for IT, Bank & Govt Jobs';
     pricingService.getPublicData().then(({ plans: loadedPlans, config: loadedConfig }) => {
       setPlans(loadedPlans);
       setConfig(loadedConfig);
