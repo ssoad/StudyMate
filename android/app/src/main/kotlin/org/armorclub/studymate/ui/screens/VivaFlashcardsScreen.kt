@@ -1,6 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
 import org.armorclub.studymate.ui.components.PremiumBanner
+import org.armorclub.studymate.ui.components.rememberAccessLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,7 +83,8 @@ fun VivaFlashcardsScreen(
     var deckIdx by remember { mutableIntStateOf(0) }
     val revealed = remember { mutableStateMapOf<String, Boolean>() }
 
-    LaunchedEffect(Unit) {
+    val accessLevel = rememberAccessLevel()
+    LaunchedEffect(accessLevel) {
         loading = true
         val catsD = async { prepRepository.getVivaCategories() }
         val cardsD = async { prepRepository.getVivaCards() }

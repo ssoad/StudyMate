@@ -1,6 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
 import org.armorclub.studymate.ui.components.PremiumBanner
+import org.armorclub.studymate.ui.components.rememberAccessLevel
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -171,14 +172,17 @@ fun PracticeHubScreen(
     var reviewAttempts by remember { mutableStateOf<Map<String, PrepMcqAttempt>>(emptyMap()) }
     var reviewLoading by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    val accessLevel = rememberAccessLevel()
+    var pastLoadedLevel by remember { mutableStateOf(-1) }
+
+    LaunchedEffect(accessLevel) {
         mcqSubjects = prepRepository.getMcqSubjects()
         mcqSubjects.firstOrNull { it.contains("math", ignoreCase = true) }?.let { speedSubject = it }
         liveMocks = prepRepository.getExamPapers(sourceKind = "live_mock", pageSize = 50).first
         attemptsHistory = prepRepository.getMyExamAttempts()
     }
 
-    LaunchedEffect(tab, bankSubject, bankVerifiedOnly, bankSearch, bankPage) {
+    LaunchedEffect(tab, bankSubject, bankVerifiedOnly, bankSearch, bankPage, accessLevel) {
         if (tab != PracticeTab.McqBank) return@LaunchedEffect
         bankLoading = true
         bankFocusIdx = 0
@@ -189,11 +193,13 @@ fun PracticeHubScreen(
         bankLoading = false
     }
 
-    LaunchedEffect(tab, pastReloadTick) {
-        if (tab != PracticeTab.PastPapers || (allPastPapers.isNotEmpty() && pastReloadTick == 0)) return@LaunchedEffect
+    LaunchedEffect(tab, pastReloadTick, accessLevel) {
+        if (tab != PracticeTab.PastPapers ||
+            (allPastPapers.isNotEmpty() && pastReloadTick == 0 && pastLoadedLevel == accessLevel)) return@LaunchedEffect
         pastLoading = true
         try {
             allPastPapers = prepRepository.getExamPapers("past_paper", "", 0, 500).first
+            pastLoadedLevel = accessLevel
         } finally {
             pastLoading = false
         }
@@ -221,7 +227,7 @@ fun PracticeHubScreen(
         }
     }
 
-    LaunchedEffect(tab, writtenSubject, writtenHasAns, writtenSearch, writtenPage) {
+    LaunchedEffect(tab, writtenSubject, writtenHasAns, writtenSearch, writtenPage, accessLevel) {
         if (tab != PracticeTab.Written) return@LaunchedEffect
         writtenLoading = true
         writtenFocusIdx = 0
@@ -232,7 +238,7 @@ fun PracticeHubScreen(
         writtenLoading = false
     }
 
-    LaunchedEffect(tab, reviewFilter) {
+    LaunchedEffect(tab, reviewFilter, accessLevel) {
         if (tab != PracticeTab.Mistakes) return@LaunchedEffect
         reviewLoading = true
         val (list, att) = prepRepository.getReviewMcqs(reviewFilter)

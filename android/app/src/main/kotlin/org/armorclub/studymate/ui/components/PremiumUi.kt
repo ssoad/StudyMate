@@ -52,6 +52,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -84,6 +86,17 @@ fun formatEnds(endsAt: String?): String {
  * Shown at the top of a premium section for users without access. Explains the free
  * preview and offers Upgrade / Redeem. Renders nothing when the user has access.
  */
+/**
+ * The user's access level. Use it as a LaunchedEffect key so premium lists reload
+ * after an upgrade, a redeemed code or a revoke.
+ */
+@Composable
+fun rememberAccessLevel(): Int {
+    val repo = AccessRepository.instance ?: return 0
+    val state by repo.state.collectAsState()
+    return state.level
+}
+
 @Composable
 fun PremiumBanner(feature: String, modifier: Modifier = Modifier) {
     val repo = AccessRepository.instance ?: return
@@ -189,11 +202,18 @@ private fun RedeemSheet(repo: AccessRepository, onDismiss: () -> Unit) {
             Spacer(Modifier.height(Spacing.md))
             OutlinedTextField(
                 value = code,
-                onValueChange = { code = it.uppercase().take(40); error = null },
+                onValueChange = { code = it.take(40); error = null },
                 placeholder = { Text("SM-XXXXXXXXXX") },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Ascii
+                ),
+                // Keep exactly what was typed and only show it in capitals: rewriting the text
+                // while the keyboard is mid-word made it drop letters. It is uppercased on submit.
+                visualTransformation = { TransformedText(AnnotatedString(it.text.uppercase()), OffsetMapping.Identity) },
                 shape = RoundedCornerShape(Radius.control),
                 colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth()
@@ -206,7 +226,7 @@ private fun RedeemSheet(repo: AccessRepository, onDismiss: () -> Unit) {
                 onClick = {
                     scope.launch {
                         busy = true
-                        val r = repo.redeem(code)
+                        val r = repo.redeem(code.trim().uppercase())
                         busy = false
                         if (r.ok) success = (r.planName ?: "Premium") to r.endsAt
                         else error = r.error ?: "This code is invalid, expired or already used."

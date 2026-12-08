@@ -74,6 +74,21 @@ class PrepRepository(
     private var cachedDigests: List<PrepDigest>? = null
     private var cachedCirculars: List<PrepJobCircular>? = null
 
+    /**
+     * Lessons, viva cards and digests depend on who is asking and their plan (free users get
+     * the preview set). Drop those caches when the login or access level changes.
+     */
+    private var accessCacheKey: String? = null
+    private fun dropAccessCachesIfChanged() {
+        val key = "${authRepository.getAuthToken().orEmpty().hashCode()}:${AccessRepository.instance?.state?.value?.level ?: 0}"
+        if (key != accessCacheKey) {
+            cachedLessonsMeta = null
+            cachedVivaCards = null
+            cachedDigests = null
+            accessCacheKey = key
+        }
+    }
+
     private fun baseUrl(): String = courseRepository.getBaseUrl().trimEnd('/')
 
     private fun bearer(): String =
@@ -205,6 +220,7 @@ class PrepRepository(
     }
 
     suspend fun getLessonsMeta(forceRefresh: Boolean = false): List<PrepLessonMeta> = withContext(Dispatchers.IO) {
+        dropAccessCachesIfChanged()
         if (!forceRefresh) cachedLessonsMeta?.let { return@withContext it }
         val url = "${baseUrl()}/rest/v1/prep_lessons?select=id,subject_id,course_key,title_en,title_bn,order_index,minutes,question_count,has_bn&order=order_index.asc&limit=1000"
         val raw = getRequest(url)?.first ?: return@withContext cachedLessonsMeta.orEmpty()
@@ -557,6 +573,7 @@ class PrepRepository(
     }
 
     suspend fun getVivaCards(forceRefresh: Boolean = false): List<PrepVivaCard> = withContext(Dispatchers.IO) {
+        dropAccessCachesIfChanged()
         if (!forceRefresh) cachedVivaCards?.let { return@withContext it }
         val url = "${baseUrl()}/rest/v1/prep_viva_cards?select=id,category_key,difficulty,posts,q_en,q_bn,a_en,a_bn,tip_en,tip_bn,followups,order_index&order=order_index.asc&limit=500"
         val raw = getRequest(url)?.first ?: return@withContext cachedVivaCards.orEmpty()
@@ -588,6 +605,7 @@ class PrepRepository(
     // Digests & Job Circulars
     // -------------------------------------------------------
     suspend fun getDigests(forceRefresh: Boolean = false): List<PrepDigest> = withContext(Dispatchers.IO) {
+        dropAccessCachesIfChanged()
         if (!forceRefresh) cachedDigests?.let { return@withContext it }
         val url = "${baseUrl()}/rest/v1/prep_digests?select=*&order=digest_date.desc&limit=100"
         val raw = getRequest(url)?.first ?: return@withContext cachedDigests.orEmpty()

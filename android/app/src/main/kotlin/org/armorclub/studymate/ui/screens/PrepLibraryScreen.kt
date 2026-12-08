@@ -1,6 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
 import org.armorclub.studymate.ui.components.PremiumBanner
+import org.armorclub.studymate.ui.components.rememberAccessLevel
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -266,7 +267,8 @@ fun PrepLibraryScreen(
     var syllabusViewMode by remember { mutableStateOf(SyllabusViewMode.Grouped) }
     var expandedSyllabusGroups by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
 
-    LaunchedEffect(Unit) {
+    val accessLevel = rememberAccessLevel()
+    LaunchedEffect(accessLevel) {
         loading = true
         val subD = async { prepRepository.getSubjects() }
         val metaD = async { prepRepository.getLessonsMeta() }

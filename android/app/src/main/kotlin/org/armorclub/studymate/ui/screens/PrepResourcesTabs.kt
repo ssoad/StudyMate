@@ -1,6 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
 import org.armorclub.studymate.ui.components.PremiumBanner
+import org.armorclub.studymate.ui.components.rememberAccessLevel
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -71,7 +72,8 @@ fun PrepDigestsSection(
     var digests by remember { mutableStateOf<List<PrepDigest>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
+    val accessLevel = rememberAccessLevel()
+    LaunchedEffect(accessLevel) {
         loading = true
         digests = prepRepository.getDigests()
         loading = false
