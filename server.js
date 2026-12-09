@@ -154,6 +154,48 @@ function isAdminEmail(email) {
   return ADMIN_EMAILS.has(String(email || '').trim().toLowerCase());
 }
 
+// ---------- Google sign-in (Firebase Authentication) ----------
+// Clients sign in with Google through Firebase and send the Firebase ID token.
+// The server checks Google's signature itself (public keys, no secret needed).
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'niyognest';
+const FIREBASE_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+let firebaseCerts = { keys: null, expires: 0 };
+
+async function getFirebaseCerts() {
+  if (firebaseCerts.keys && Date.now() < firebaseCerts.expires) return firebaseCerts.keys;
+  const resp = await fetch(FIREBASE_CERTS_URL);
+  if (!resp.ok) throw new Error(`Google keys HTTP ${resp.status}`);
+  const maxAge = Number((resp.headers.get('cache-control') || '').match(/max-age=(\d+)/)?.[1] || 3600);
+  firebaseCerts = { keys: await resp.json(), expires: Date.now() + maxAge * 1000 };
+  return firebaseCerts.keys;
+}
+
+// Returns the verified token claims, or throws.
+async function verifyFirebaseIdToken(idToken) {
+  const parts = String(idToken || '').split('.');
+  if (parts.length !== 3) throw new Error('Malformed token');
+  const [h, p, sig] = parts;
+  const header = JSON.parse(Buffer.from(h, 'base64url').toString('utf8'));
+  const claims = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Unexpected token header');
+  let certs = await getFirebaseCerts();
+  if (!certs[header.kid]) {
+    firebaseCerts.expires = 0; // keys rotated: refetch once
+    certs = await getFirebaseCerts();
+  }
+  const cert = certs[header.kid];
+  if (!cert) throw new Error('Unknown signing key');
+  const ok = crypto.createVerify('RSA-SHA256').update(`${h}.${p}`).verify(cert, Buffer.from(sig, 'base64url'));
+  if (!ok) throw new Error('Bad signature');
+  const now = Math.floor(Date.now() / 1000);
+  if (claims.aud !== FIREBASE_PROJECT_ID) throw new Error('Wrong audience');
+  if (claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) throw new Error('Wrong issuer');
+  if (!claims.sub || typeof claims.exp !== 'number' || claims.exp < now - 60 || (claims.iat || 0) > now + 300) throw new Error('Token expired or not yet valid');
+  if (claims.firebase?.sign_in_provider !== 'google.com') throw new Error('Not a Google sign-in');
+  if (!claims.email || claims.email_verified !== true) throw new Error('Google email not verified');
+  return claims;
+}
+
 function signUserToken(id, email) {
   const isAdmin = isAdminEmail(email);
   return {
@@ -922,6 +964,65 @@ const server = http.createServer(async (req, res) => {
           res.end(JSON.stringify({ error: 'server_error', error_description: err.message }));
           return;
         }
+      }
+
+      // Google sign-in: { provider: 'google', id_token: <Firebase ID token> }
+      // (supabase-js signInWithIdToken posts here). A Google email that matches an
+      // existing account signs into that account; otherwise a new account is created.
+      if (grantType === 'id_token') {
+        let claims;
+        try {
+          claims = await verifyFirebaseIdToken(body.id_token);
+        } catch (err) {
+          console.warn(`[Auth] Google sign-in rejected from IP ${clientIp}: ${err.message}`);
+          sendJson(res, 400, { error: 'invalid_grant', error_description: 'Google sign-in failed. Please try again.', message: 'Google sign-in failed. Please try again.' });
+          return;
+        }
+        const email = String(claims.email).trim().toLowerCase();
+        try {
+          const resp = await queryPostgREST(`/profiles?email=eq.${encodeURIComponent(email)}`);
+          let userProfile = Array.isArray(resp.data) && resp.data.length > 0 ? resp.data[0] : null;
+          if (!userProfile) {
+            const insertResp = await queryPostgREST('/profiles', 'POST', {
+              id: crypto.randomUUID(),
+              email,
+              full_name: String(claims.name || '').trim().slice(0, 120) || email.split('@')[0],
+              avatar_url: claims.picture || null,
+              points: 0,
+              last_accessed_ip: clientIp,
+            }, { 'Prefer': 'return=representation' });
+            userProfile = Array.isArray(insertResp.data) ? insertResp.data[0] : insertResp.data;
+            if (!userProfile?.id) throw new Error('Could not create account');
+            console.log(`[Auth] Google sign-up: "${email}" (ID: ${userProfile.id})`);
+          } else {
+            const patch = { last_accessed_at: new Date().toISOString(), last_accessed_ip: clientIp };
+            if (!userProfile.avatar_url && claims.picture) patch.avatar_url = claims.picture;
+            await queryPostgREST(`/profiles?id=eq.${userProfile.id}`, 'PATCH', patch);
+            console.log(`[Auth] Google sign-in: "${email}" (ID: ${userProfile.id})`);
+          }
+
+          const { isAdmin, token } = signUserToken(userProfile.id, userProfile.email);
+          sendJson(res, 200, {
+            access_token: token,
+            token_type: 'bearer',
+            expires_in: 2592000,
+            refresh_token: token,
+            user: {
+              id: userProfile.id,
+              aud: 'authenticated',
+              role: 'authenticated',
+              email: userProfile.email,
+              app_metadata: { provider: 'google', providers: ['google'], role: isAdmin ? 'admin' : 'student' },
+              user_metadata: { full_name: userProfile.full_name, avatar_url: userProfile.avatar_url || claims.picture || null, role: isAdmin ? 'admin' : 'student' },
+              created_at: userProfile.created_at,
+              updated_at: new Date().toISOString(),
+            },
+          });
+        } catch (err) {
+          console.error('[Auth] Google sign-in error:', err.message);
+          sendJson(res, 500, { error: 'server_error', error_description: 'Could not sign in with Google' });
+        }
+        return;
       }
 
       if (grantType === 'refresh_token') {
