@@ -372,13 +372,16 @@ export function Courses() {
       )}
 
       {/* CREATE COURSE MODAL */}
+      {isModalOpen && (
       <CourseModal
+        key="new"
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSuccess={(newCourse) => {
           setCourses([newCourse, ...courses]);
         }}
       />
+      )}
     </div>
   );
 }

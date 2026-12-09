@@ -239,7 +239,10 @@ export function AdminCourses() {
       )}
 
       {/* COURSE MODAL */}
+      {/* Mounted per open, keyed by course, so the form always starts from that course. */}
+      {isModalOpen && (
       <CourseModal
+        key={selectedCourse?.id ?? 'new'}
         isOpen={isModalOpen}
         initialCourse={selectedCourse}
         onClose={() => {
@@ -250,6 +253,7 @@ export function AdminCourses() {
           loadCourses();
         }}
       />
+      )}
     </div>
   );
 }

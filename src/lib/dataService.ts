@@ -560,12 +560,39 @@ export const dataService = {
     return all.find((c) => c.id === id) || null;
   },
 
+  /**
+   * Creates or updates a course with its sections, lessons and newly added resources.
+   * The editor gives new rows temporary ids (sec-…, les-…, res-…); those get real UUIDs here.
+   * When editing, sections and lessons removed in the editor are deleted.
+   */
   createCourse: async (courseData: Partial<Course>): Promise<{ data: Course | null; error: any }> => {
-    const courseId = courseData.id || `course-${Date.now()}`;
-    const newCourse: Course = {
+    const isUuid = (v?: string | null) => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+    const isEdit = isUuid(courseData.id);
+    const courseId = isEdit ? courseData.id! : crypto.randomUUID();
+    const idMap = new Map<string, string>();
+    const realId = (tmp?: string | null) => {
+      if (tmp && isUuid(tmp)) return tmp;
+      const key = tmp || `tmp-${idMap.size}`;
+      if (!idMap.has(key)) idMap.set(key, crypto.randomUUID());
+      return idMap.get(key)!;
+    };
+
+    const sections = (courseData.sections || []).map((sec, si) => {
+      const secId = realId(sec.id);
+      return {
+        ...sec,
+        id: secId,
+        course_id: courseId,
+        order_index: sec.order_index ?? si,
+        lessons: (sec.lessons || []).map((les, li) => ({ ...les, id: realId(les.id), section_id: secId, course_id: courseId, order_index: les.order_index ?? li })),
+      };
+    });
+
+    const course: Course = {
+      ...(courseData as Course),
       id: courseId,
       title: courseData.title || 'Untitled Course',
-      slug: courseData.slug || (courseData.title ? courseData.title.toLowerCase().replace(/\s+/g, '-') : 'course'),
+      slug: courseData.slug || (courseData.title ? courseData.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'course'),
       description: courseData.description || '',
       instructor_name: courseData.instructor_name || 'Instructor',
       instructor_title: courseData.instructor_title || 'Lead Educator',
@@ -573,74 +600,108 @@ export const dataService = {
       thumbnail_url: courseData.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
       category: courseData.category || 'General',
       level: courseData.level || 'all_levels',
-      youtube_playlist_url: courseData.youtube_playlist_url,
-      youtube_playlist_id: courseData.youtube_playlist_id,
       duration: courseData.duration || '3 hours',
-      rating: 5.0,
-      enrolled_count: 1,
-      is_published: true,
-      created_at: new Date().toISOString(),
+      sections,
+      resources: courseData.resources || [],
       updated_at: new Date().toISOString(),
-      sections: courseData.sections || [],
-      resources: courseData.resources || []
     };
 
-    const local = dataService.getLocalCourses();
-    dataService.saveLocalCourses([newCourse, ...local]);
-
-    try {
-      if (supabase) {
-        const { error: courseError } = await supabase.from('courses').insert({
-          id: newCourse.id,
-          title: newCourse.title,
-          slug: newCourse.slug,
-          description: newCourse.description,
-          instructor_name: newCourse.instructor_name,
-          instructor_title: newCourse.instructor_title,
-          instructor_avatar: newCourse.instructor_avatar,
-          thumbnail_url: newCourse.thumbnail_url,
-          category: newCourse.category,
-          level: newCourse.level,
-          youtube_playlist_url: newCourse.youtube_playlist_url,
-          youtube_playlist_id: newCourse.youtube_playlist_id,
-          duration: newCourse.duration,
-          is_published: true,
-        });
-
-        if (!courseError && newCourse.sections && newCourse.sections.length > 0) {
-          for (const sec of newCourse.sections) {
-            await supabase.from('course_sections').insert({
-              id: sec.id,
-              course_id: newCourse.id,
-              title: sec.title,
-              order_index: sec.order_index,
-            });
-            if (sec.lessons && sec.lessons.length > 0) {
-              for (const les of sec.lessons) {
-                await supabase.from('course_lessons').insert({
-                  id: les.id,
-                  section_id: sec.id,
-                  course_id: newCourse.id,
-                  title: les.title,
-                  description: les.description,
-                  youtube_video_id: les.youtube_video_id,
-                  youtube_video_url: les.youtube_video_url,
-                  video_url: les.video_url,
-                  transcript: les.transcript || null,
-                  duration_seconds: les.duration_seconds,
-                  order_index: les.order_index,
-                  is_preview: les.is_preview,
-                });
-              }
-            }
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Supabase course persistence note:', e);
+    if (!supabase) {
+      const local = dataService.getLocalCourses().filter((c) => c.id !== courseId);
+      dataService.saveLocalCourses([course, ...local]);
+      return { data: course, error: null };
     }
 
-    return { data: newCourse, error: null };
+    try {
+      const row = {
+        id: courseId,
+        title: course.title,
+        description: course.description,
+        instructor_name: course.instructor_name,
+        instructor_title: course.instructor_title,
+        thumbnail_url: course.thumbnail_url,
+        category: course.category,
+        level: course.level,
+        // Empty means "no change": the database keeps playlist links in course_playlists.
+        youtube_playlist_url: courseData.youtube_playlist_url || null,
+        youtube_playlist_id: courseData.youtube_playlist_id || null,
+        duration: course.duration,
+        updated_at: course.updated_at,
+      };
+      // Safety net: never wipe every lesson in one save (e.g. if the editor loaded empty).
+      if (isEdit && sections.every((sec) => sec.lessons.length === 0)) {
+        const { count } = await supabase.from('course_lessons').select('id', { count: 'exact', head: true }).eq('course_id', courseId);
+        if ((count ?? 0) > 0) {
+          throw new Error('This save would remove every lesson, so nothing was changed. Reopen the course and try again.');
+        }
+      }
+      const { error: courseError } = isEdit
+        ? await supabase.from('courses').update(row).eq('id', courseId)
+        : await supabase.from('courses').insert({ ...row, slug: course.slug, instructor_avatar: course.instructor_avatar, is_published: true });
+      if (courseError) throw courseError;
+
+      if (sections.length > 0) {
+        const { error } = await supabase.from('course_sections').upsert(
+          sections.map((sec) => ({ id: sec.id, course_id: courseId, title: sec.title, order_index: sec.order_index }))
+        );
+        if (error) throw error;
+      }
+      const lessons = sections.flatMap((sec) => sec.lessons);
+      if (lessons.length > 0) {
+        const { error } = await supabase.from('course_lessons').upsert(
+          lessons.map((les) => ({
+            id: les.id,
+            section_id: les.section_id,
+            course_id: courseId,
+            title: les.title,
+            description: les.description ?? '',
+            youtube_video_id: les.youtube_video_id || null,
+            youtube_video_url: les.youtube_video_url || null,
+            video_url: les.video_url || null,
+            transcript: les.transcript || null,
+            duration_seconds: les.duration_seconds ?? 0,
+            order_index: les.order_index,
+            is_preview: !!les.is_preview,
+          }))
+        );
+        if (error) throw error;
+      }
+
+      if (isEdit) {
+        // Remove lessons and sections that were deleted in the editor.
+        const keepLessons = new Set(lessons.map((l) => l.id));
+        const keepSections = new Set(sections.map((sec) => sec.id));
+        const [{ data: dbLessons }, { data: dbSections }] = await Promise.all([
+          supabase.from('course_lessons').select('id').eq('course_id', courseId),
+          supabase.from('course_sections').select('id').eq('course_id', courseId),
+        ]);
+        const goneLessons = (dbLessons ?? []).map((r: { id: string }) => r.id).filter((id) => !keepLessons.has(id));
+        const goneSections = (dbSections ?? []).map((r: { id: string }) => r.id).filter((id) => !keepSections.has(id));
+        if (goneLessons.length) {
+          const { error } = await supabase.from('course_lessons').delete().in('id', goneLessons);
+          if (error) throw error;
+        }
+        if (goneSections.length) {
+          const { error } = await supabase.from('course_sections').delete().in('id', goneSections);
+          if (error) throw error;
+        }
+      }
+
+      // Resources added in the editor (temporary ids) are inserted; existing ones are left as they are.
+      const newResources = (courseData.resources || []).filter((r) => !isUuid(r.id) && r.file_url && !r.file_url.startsWith('blob:'));
+      if (newResources.length) {
+        const { error } = await supabase.from('course_resources').insert(
+          newResources.map((r) => ({ course_id: courseId, title: r.title, resource_type: r.resource_type, file_url: r.file_url, file_size: r.file_size }))
+        );
+        if (error) throw error;
+      }
+
+      const saved = await dataService.getCourseById(courseId);
+      return { data: saved ?? course, error: null };
+    } catch (e) {
+      console.warn('Course save failed:', e);
+      return { data: null, error: e };
+    }
   },
 
   updateLessonTranscript: async (lessonId: string, transcript: string): Promise<{ error: any }> => {

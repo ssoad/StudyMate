@@ -248,7 +248,8 @@ export function CourseModal({ isOpen, onClose, onSuccess, initialCourse }: Cours
       thumbnail_url: thumbnailUrl.trim(),
       youtube_playlist_url: youtubePlaylistUrl.trim() || undefined,
       youtube_playlist_id: playlistId,
-      duration: `${estimatedHours} hours`,
+      // Keep an existing course's length; only new courses get an estimate.
+      duration: initialCourse?.duration || `${estimatedHours} hours`,
       sections,
       resources,
     };
@@ -258,11 +259,12 @@ export function CourseModal({ isOpen, onClose, onSuccess, initialCourse }: Cours
     setIsSubmitting(false);
 
     if (error) {
-      addToast('Failed to create course.', 'error');
+      const detail = (error as { message?: string })?.message;
+      addToast(`Couldn't save the course${detail ? `: ${detail}` : '.'}`, 'error');
       return;
     }
 
-    addToast('Course created & published successfully!', 'success');
+    addToast(initialCourse ? 'Course saved' : 'Course created & published successfully!', 'success');
     if (created) {
       onSuccess(created);
     }
@@ -364,6 +366,10 @@ export function CourseModal({ isOpen, onClose, onSuccess, initialCourse }: Cours
                     onChange={(e) => setCategory(e.target.value)}
                     className="input text-sm"
                   >
+                    {/* Keep a course's existing category even if it isn't one of the presets. */}
+                    {!['Web Development', 'Artificial Intelligence', 'Computer Science', 'Mobile Development', 'Exam Preparation', 'Mathematics'].includes(category) && (
+                      <option value={category}>{category}</option>
+                    )}
                     <option value="Web Development">Web Development</option>
                     <option value="Artificial Intelligence">Artificial Intelligence & LLMs</option>
                     <option value="Computer Science">Computer Science & DSA</option>
