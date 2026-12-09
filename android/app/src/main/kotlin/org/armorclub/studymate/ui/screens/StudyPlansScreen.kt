@@ -91,6 +91,7 @@ import org.armorclub.studymate.data.model.PrepWrittenQuestion
 import org.armorclub.studymate.data.model.QuizQuestionItem
 import org.armorclub.studymate.data.model.StudyPlan
 import org.armorclub.studymate.data.model.StudyPlanDay
+import androidx.compose.material.icons.outlined.Lock
 import org.armorclub.studymate.data.model.StudyPlanMemberRow
 import org.armorclub.studymate.data.repository.PrepRepository
 import org.armorclub.studymate.ui.components.Badge
@@ -99,7 +100,10 @@ import org.armorclub.studymate.ui.components.EmptyState
 import org.armorclub.studymate.ui.components.FilterPill
 import org.armorclub.studymate.ui.components.Hairline
 import org.armorclub.studymate.ui.components.PrepMarkdownView
+import org.armorclub.studymate.ui.components.PremiumBanner
+import org.armorclub.studymate.ui.components.PremiumLock
 import org.armorclub.studymate.ui.components.PrimaryButton
+import org.armorclub.studymate.ui.components.rememberAccessLevel
 import org.armorclub.studymate.ui.components.ProgressTrack
 import org.armorclub.studymate.ui.components.ScreenHeader
 import org.armorclub.studymate.ui.components.SearchField
@@ -190,7 +194,9 @@ fun StudyPlansScreen(
         }
     }
 
-    LaunchedEffect(Unit) { reloadAll() }
+    val accessLevel = rememberAccessLevel()
+    // Reload after an upgrade, redeemed code or revoke so locked days open or close.
+    LaunchedEffect(accessLevel) { reloadAll(activePlan?.id) }
 
     fun openDayWorkspace(dayNum: Int, sittingN: Int? = null) {
         val targetDay = days.firstOrNull { it.day == dayNum } ?: days.firstOrNull()
@@ -250,6 +256,24 @@ fun StudyPlansScreen(
             val dayObj = days.firstOrNull { it.day == selectedDayNum }
             if (plan == null || dayObj == null) {
                 viewMode = if (plan != null) StudyPlanViewMode.Hub else StudyPlanViewMode.Catalog
+            } else if (dayObj.locked) {
+                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                    ScreenHeader(
+                        title = "Day ${dayObj.day}",
+                        leading = {
+                            IconButton(onClick = { viewMode = StudyPlanViewMode.Hub }) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = c.textPrimary)
+                            }
+                        }
+                    )
+                    Text(
+                        dayObj.module.ifBlank { dayObj.subject },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = c.textPrimary,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    PremiumLock("study_plans")
+                }
             } else {
                 DayWorkspaceView(
                     plan = plan,
@@ -425,7 +449,7 @@ private fun ActivePlanHubView(
     var topicSearch by remember(plan.id) { mutableStateOf("") }
 
     val nextDay = remember(days, doneDayIds) {
-        days.firstOrNull { it.id !in doneDayIds } ?: days.firstOrNull()
+        days.firstOrNull { !it.locked && it.id !in doneDayIds } ?: days.firstOrNull { !it.locked } ?: days.firstOrNull()
     }
     val currentDayNum = nextDay?.day ?: 1
     val totalDaysCount = days.size.coerceAtLeast(plan.metadata.totalDays.coerceAtLeast(1))
@@ -685,6 +709,9 @@ private fun ActivePlanHubView(
                     )
                 }
             } else {
+                if (days.any { it.locked }) {
+                    item { PremiumBanner("study_plans") }
+                }
                 items(filteredDays, key = { it.id }) { d ->
                     DayOverviewCard(
                         day = d,
@@ -816,6 +843,26 @@ private fun DayOverviewCard(
     onToggleDone: () -> Unit
 ) {
     val c = AppTheme.colors
+    if (day.locked) {
+        SmCard(onClick = { onOpenDay(null) }) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Lock, contentDescription = "Locked", tint = c.textSecondary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("DAY ${day.day} · WEEK ${day.week}", style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
+                    Text(
+                        day.module.ifBlank { day.subject }.ifBlank { "Study Day ${day.day}" },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = c.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text("Unlock", style = MaterialTheme.typography.labelMedium, color = c.primary)
+            }
+        }
+        return
+    }
     val sittings = day.sittings
     val totalMin = if (sittings.isNotEmpty()) sittings.sumOf { it.minutes } else (day.hours * 60).toInt()
     val doneSits = sittings.count { it.n in doneSittings }

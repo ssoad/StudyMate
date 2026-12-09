@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Trophy, Medal, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { dataService } from '../lib/dataService';
+import { LockedSection } from '../components/PremiumGate';
 
 interface UserProfile {
   id: string;
@@ -10,6 +11,14 @@ interface UserProfile {
 }
 
 export function Leaderboard() {
+  return (
+    <LockedSection feature="leaderboard">
+      <LeaderboardContent />
+    </LockedSection>
+  );
+}
+
+function LeaderboardContent() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
 

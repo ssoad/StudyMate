@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { dataService } from '../lib/dataService';
 import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
+import { LockedSection } from '../components/PremiumGate';
 
 interface DiscussionPost {
   id: string;
@@ -14,6 +15,14 @@ interface DiscussionPost {
 }
 
 export function Discussion() {
+  return (
+    <LockedSection feature="discussion">
+      <DiscussionContent />
+    </LockedSection>
+  );
+}
+
+function DiscussionContent() {
   const { user } = useAuthStore();
   const { addToast } = useToastStore();
 

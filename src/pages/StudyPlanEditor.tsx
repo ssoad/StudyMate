@@ -42,7 +42,8 @@ export function StudyPlanEditor() {
 
   useEffect(() => {
     if (isNew || !id) return;
-    studyPlanService.get(id).then(({ plan, days }) => {
+    studyPlanService.get(id).then(({ plan, days: allDays }) => {
+      const days = allDays.filter((d) => !d.locked);
       if (!plan) {
         addToast('Plan not found', 'error');
         navigate('/study-plan');

@@ -470,7 +470,9 @@ data class StudyPlanDay(
     @SerialName("daily_deliverable") val dailyDeliverable: String = "",
     val source: String = "",
     val sittings: List<PlanSitting> = emptyList(),
-    @SerialName("exam_share") val examShare: Double = 0.0
+    @SerialName("exam_share") val examShare: Double = 0.0,
+    /** Outline-only day the reader's plan level doesn't include (study_plan_day_outline). */
+    val locked: Boolean = false
 )
 
 @Serializable

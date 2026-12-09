@@ -143,7 +143,8 @@ fun PrepCircularsSection(
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PrepJobCircular?>(null) }
 
-    LaunchedEffect(Unit) {
+    val accessLevel = rememberAccessLevel()
+    LaunchedEffect(accessLevel) {
         loading = true
         circulars = prepRepository.getCirculars(onlyOpen = false)
         loading = false
@@ -166,6 +167,7 @@ fun PrepCircularsSection(
     }
 
     Column(Modifier.fillMaxSize()) {
+        PremiumBanner("job_circulars", Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xxs))
         SearchField(
             value = search,
             onValueChange = { search = it },

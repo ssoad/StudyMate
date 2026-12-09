@@ -7,6 +7,7 @@ import { PlanCatalogView } from '../components/prep/PlanCatalogView';
 import { PlanPreviewModal } from '../components/prep/PlanPreviewModal';
 import { useAuthStore, roleFor } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
+import { useCanUse } from '../lib/access';
 import {
   studyPlanService,
   type ExamStage,
@@ -19,6 +20,7 @@ type ViewTab = 'active' | 'catalog' | 'mine';
 
 export function StudyPlans() {
   const { user, role } = useAuthStore();
+  const canCreatePlans = useCanUse('study_plans') || role === 'admin';
   const navigate = useNavigate();
   const addToast = useToastStore((s) => s.addToast);
   const [params, setParams] = useSearchParams();
@@ -203,7 +205,7 @@ export function StudyPlans() {
             </div>
           )}
 
-          {user && (
+          {user && canCreatePlans && (
             <Link to="/study-plan/new" className={buttonClass('secondary', 'sm')}>
               <Plus size={14} /> Custom Plan
             </Link>
@@ -259,9 +261,11 @@ export function StudyPlans() {
                 Switch your active track anytime or edit custom schedules.
               </p>
             </div>
-            <Link to="/study-plan/new" className={buttonClass('primary', 'sm')}>
-              <Plus size={15} /> Create custom plan
-            </Link>
+            {canCreatePlans && (
+              <Link to="/study-plan/new" className={buttonClass('primary', 'sm')}>
+                <Plus size={15} /> Create custom plan
+              </Link>
+            )}
           </div>
 
           {!library || library.length === 0 ? (

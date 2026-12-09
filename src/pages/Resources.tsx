@@ -216,6 +216,7 @@ export function Resources() {
 
       {activeTab === 'digests' && <UpgradeBanner feature="digests" />}
       {activeTab === 'viva' && <UpgradeBanner feature="viva_cards" />}
+      {activeTab === 'circulars' && <UpgradeBanner feature="job_circulars" />}
 
       {activeTab === 'digests' && (
         <PrepDigestsTab onOpenPdf={(pdfTitle, url) => setPrepPdfModal({ title: pdfTitle, url })} />

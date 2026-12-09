@@ -13,6 +13,7 @@ import {
   Flame,
   LayoutGrid,
   List,
+  Lock,
   Pencil,
   Plus,
   Radio,
@@ -24,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button, buttonClass } from '../Button';
+import { UpgradeBanner } from '../PremiumGate';
 import {
   computeDayDateLabel,
   daysUntilDate,
@@ -105,7 +107,29 @@ export function ActivePlanHub({
   const meta = plan.metadata || {};
   const phases = meta.phases || [];
 
-  const nextDay = useMemo(() => days.find((d) => !doneDays.has(d.id)) || days[0], [days, doneDays]);
+  const nextDay = useMemo(
+    () => days.find((d) => !d.locked && !doneDays.has(d.id)) || days.find((d) => !d.locked) || days[0],
+    [days, doneDays]
+  );
+  const lockedCount = useMemo(() => days.filter((d) => d.locked).length, [days]);
+  const lockedDay = (d: PlanDay, compact: boolean) => (
+    <Link
+      key={d.id}
+      to={`/study-plan/${plan.id}/day/${d.day}`}
+      className={
+        compact
+          ? 'flex items-center gap-3 px-4 py-3.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)]/45'
+          : 'min-w-0 flex items-center gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--text-muted)] hover:border-[var(--primary)]/45'
+      }
+    >
+      <Lock size={16} className="shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] font-bold uppercase tracking-wider">Day {d.day} · Week {d.week}</span>
+        <span className="block truncate text-sm font-semibold text-[var(--text-main)]">{d.module || d.subject || `Day ${d.day}`}</span>
+      </span>
+      <span className="shrink-0 text-xs font-semibold text-[var(--primary)]">Unlock</span>
+    </Link>
+  );
   const [selectedWeek, setSelectedWeek] = useState<number>(nextDay?.week || days[0]?.week || 1);
   const [topicFilter, setTopicFilter] = useState('');
   const [viewLayout, setViewLayout] = useState<'cards' | 'agenda'>('cards');
@@ -489,6 +513,8 @@ export function ActivePlanHub({
       {/* ================================================================
           4. CLEAN SCHEDULE VIEWS (Calm 2-Col Cards OR Scannable Agenda)
       ================================================================ */}
+      {lockedCount > 0 && <UpgradeBanner feature="study_plans" />}
+
       {days.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border)] p-10 text-center text-sm text-[var(--text-muted)]">
           This study plan has no scheduled days yet.
@@ -503,6 +529,7 @@ export function ActivePlanHub({
       ) : viewLayout === 'cards' ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 min-w-0">
           {visibleDays.map((d) => {
+            if (d.locked) return lockedDay(d, false);
             const sittings = d.sittings || [];
             const dayDone = doneDays.has(d.id);
             const doneSitSet = sittingProgress[d.id] ?? new Set<number>();
@@ -631,6 +658,7 @@ export function ActivePlanHub({
         /* Ultra-Scannable Compact Agenda View */
         <div className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
           {visibleDays.map((d) => {
+            if (d.locked) return lockedDay(d, true);
             const sittings = d.sittings || [];
             const dayDone = doneDays.has(d.id);
             const doneSitSet = sittingProgress[d.id] ?? new Set<number>();

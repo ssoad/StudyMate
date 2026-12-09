@@ -75,6 +75,39 @@ export function LockedSection({ feature, children }: { feature: FeatureKey; chil
   );
 }
 
+/**
+ * Locked item notice that also works for signed-out visitors (the access store only
+ * loads after sign-in). Used for single locked items such as a study plan day.
+ */
+export function LockedItem({ feature, title, children }: { feature: FeatureKey; title: string; children?: React.ReactNode }) {
+  const { rules } = useAccessStore();
+  const { user } = useAuthStore();
+  const { show } = useRedeemDialog();
+  const needed = (rules[feature]?.required_level ?? 1) as AccessLevel;
+  return (
+    <div className="mx-auto max-w-md py-12 text-center">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+        <Lock size={22} />
+      </span>
+      <h2 className="mt-4 text-lg font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
+        {user ? `Upgrade to ${LEVEL_LABEL[needed]} to unlock it.` : 'Sign in and upgrade to unlock it.'}
+      </p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <Link to="/pricing" className={buttonClass('primary')}>
+          See plans
+        </Link>
+        {user && (
+          <Button variant="secondary" onClick={show} icon={<Gift size={16} />}>
+            Redeem code
+          </Button>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** Global "redeem a code" dialog. Mounted once in the layout. */
 export function RedeemDialog() {
   const { open, hide } = useRedeemDialog();

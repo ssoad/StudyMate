@@ -98,6 +98,8 @@ import org.armorclub.studymate.ui.components.SecondaryButton
 import org.armorclub.studymate.ui.components.SmDialogCard
 import org.armorclub.studymate.ui.components.smDrawerItemColors
 import org.armorclub.studymate.ui.components.smNavBarItemColors
+import org.armorclub.studymate.ui.components.PremiumLock
+import org.armorclub.studymate.ui.components.rememberCanUse
 import org.armorclub.studymate.ui.screens.CourseListScreen
 import org.armorclub.studymate.ui.screens.PracticeHubScreen
 import org.armorclub.studymate.ui.screens.PrepLibraryScreen
@@ -277,7 +279,7 @@ internal fun MainShell(
             title = "Leaderboard",
             onDismiss = { dialog = null }
         ) {
-            LeaderboardList(courseRepository)
+            if (rememberCanUse("leaderboard")) LeaderboardList(courseRepository) else PremiumLock("leaderboard")
             Spacer(Modifier.height(Spacing.md))
             SecondaryButton("Close", onClick = { dialog = null }, modifier = Modifier.fillMaxWidth())
         }

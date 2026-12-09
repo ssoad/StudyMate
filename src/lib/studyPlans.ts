@@ -125,6 +125,8 @@ export interface PlanDay {
   source: string;
   sittings?: PlanSitting[];
   exam_share?: number;
+  /** Outline-only day: the reader's plan level doesn't include it (see study_plan_day_outline). */
+  locked?: boolean;
 }
 
 export type PlanDayInput = Omit<PlanDay, 'id' | 'plan_id' | 'sittings' | 'exam_share'>;
@@ -298,6 +300,32 @@ function errMessage(error: unknown): string {
   return String(error);
 }
 
+/**
+ * Days the reader's plan doesn't include come back from the outline only; add them as
+ * locked placeholders so plan pages still show the whole schedule.
+ */
+function withLockedDays(
+  days: PlanDay[],
+  outline: { id: string; plan_id: string; week: number; day: number; phase: string; subject: string; module: string; hours: number; locked: boolean }[]
+): PlanDay[] {
+  const have = new Set(days.map((d) => d.id));
+  const locked: PlanDay[] = outline
+    .filter((o) => o.locked && !have.has(o.id))
+    .map((o) => ({
+      ...o,
+      detailed_topics: '',
+      mcq_target: 0,
+      written_target: 0,
+      pyq_target: 0,
+      practice_checklist: '',
+      daily_deliverable: '',
+      source: '',
+      sittings: [],
+      locked: true,
+    }));
+  return [...days, ...locked];
+}
+
 export const studyPlanService = {
   /** Plans you own plus plans you follow, ordered with active plan first. */
   async library(userId: string): Promise<LibraryPlan[]> {
@@ -407,11 +435,12 @@ export const studyPlanService = {
   },
 
   async get(planId: string): Promise<{ plan: StudyPlan | null; days: PlanDay[] }> {
-    const [{ data: plan }, { data: days }] = await Promise.all([
+    const [{ data: plan }, { data: days }, { data: outline }] = await Promise.all([
       supabase!.from('study_plans').select(`${PLAN_COLUMNS}, owner:profiles!study_plans_owner_id_fkey(full_name)`).eq('id', planId).maybeSingle(),
       supabase!.from('study_plan_days').select(DAY_COLUMNS).eq('plan_id', planId),
+      supabase!.from('study_plan_day_outline').select('id, plan_id, week, day, phase, subject, module, hours, locked').eq('plan_id', planId),
     ]);
-    return { plan: (plan as StudyPlan | null) ?? null, days: ((days ?? []) as PlanDay[]).sort(byWeekDay) };
+    return { plan: (plan as StudyPlan | null) ?? null, days: withLockedDays((days ?? []) as PlanDay[], outline ?? []).sort(byWeekDay) };
   },
 
   async getMembership(userId: string, planId: string): Promise<PlanMembership | null> {

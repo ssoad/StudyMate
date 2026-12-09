@@ -97,6 +97,14 @@ fun rememberAccessLevel(): Int {
     return state.level
 }
 
+/** Whether the user may use a feature under the current rules (reacts to plan changes). */
+@Composable
+fun rememberCanUse(feature: String): Boolean {
+    val repo = AccessRepository.instance ?: return true
+    val state by repo.state.collectAsState()
+    return state.canUse(feature)
+}
+
 @Composable
 fun PremiumBanner(feature: String, modifier: Modifier = Modifier) {
     val repo = AccessRepository.instance ?: return

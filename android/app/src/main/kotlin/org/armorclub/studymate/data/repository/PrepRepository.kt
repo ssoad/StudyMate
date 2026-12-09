@@ -85,6 +85,7 @@ class PrepRepository(
             cachedLessonsMeta = null
             cachedVivaCards = null
             cachedDigests = null
+            cachedCirculars = null
             accessCacheKey = key
         }
     }
@@ -616,6 +617,7 @@ class PrepRepository(
 
     suspend fun getCirculars(onlyOpen: Boolean = false, forceRefresh: Boolean = false): List<PrepJobCircular> =
         withContext(Dispatchers.IO) {
+            dropAccessCachesIfChanged()
             val all = if (!forceRefresh && cachedCirculars != null) {
                 cachedCirculars.orEmpty()
             } else {
@@ -660,9 +662,18 @@ class PrepRepository(
     suspend fun getStudyPlanDays(planId: String): Pair<List<StudyPlanDay>, Set<String>> = withContext(Dispatchers.IO) {
         val daysUrl = "${baseUrl()}/rest/v1/study_plan_days?plan_id=eq.${encode(planId)}&select=*&order=week.asc,day.asc&limit=1000"
         val daysRaw = getRequest(daysUrl)?.first ?: return@withContext emptyList<StudyPlanDay>() to emptySet()
-        val days = runCatching { json.decodeFromString<List<StudyPlanDay>>(daysRaw) }
+        val fullDays = runCatching { json.decodeFromString<List<StudyPlanDay>>(daysRaw) }
             .onFailure { e -> Log.w("PrepRepository", "decode study_plan_days failed: ${e.message}") }
             .getOrDefault(emptyList())
+        // Days above the user's plan level only come back from the outline; show them as locked.
+        val outlineUrl = "${baseUrl()}/rest/v1/study_plan_day_outline?plan_id=eq.${encode(planId)}&locked=is.true&select=id,plan_id,week,day,phase,subject,module,hours,locked&limit=1000"
+        val have = fullDays.map { it.id }.toSet()
+        val lockedDays = getRequest(outlineUrl)?.first
+            ?.let { raw -> runCatching { json.decodeFromString<List<StudyPlanDay>>(raw) }.getOrDefault(emptyList()) }
+            .orEmpty()
+            .filter { it.id !in have }
+            .map { it.copy(locked = true) }
+        val days = (fullDays + lockedDays).sortedWith(compareBy({ it.week }, { it.day }))
 
         val uid = userIdOrNull()
         val doneIds = if (uid != null) {

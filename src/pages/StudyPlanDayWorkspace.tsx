@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Button, buttonClass } from '../components/Button';
 import { RichLessonContent } from '../components/RichLessonContent';
+import { LockedItem } from '../components/PremiumGate';
 import { QuizRunnerModal, type NormalizedQuizQuestion } from '../components/QuizRunnerModal';
 import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
@@ -435,6 +436,16 @@ export function StudyPlanDayWorkspace() {
           Back to Study Plan
         </Link>
       </div>
+    );
+  }
+
+  if (currentDay.locked) {
+    return (
+      <LockedItem feature="study_plans" title={`Day ${currentDay.day}${currentDay.module ? ` · ${currentDay.module}` : ''} is locked`}>
+        <Link to={`/study-plan/${id}`} className={buttonClass('secondary')}>
+          Back to plan
+        </Link>
+      </LockedItem>
     );
   }
 

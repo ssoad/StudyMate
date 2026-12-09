@@ -5,6 +5,7 @@ import { buttonClass } from '../components/Button';
 import { ActivePlanHub } from '../components/prep/ActivePlanHub';
 import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
+import { useCanUse } from '../lib/access';
 import {
   shareUrl,
   studyPlanService,
@@ -19,6 +20,7 @@ export function StudyPlanDetail() {
   const navigate = useNavigate();
   const { user, role } = useAuthStore();
   const addToast = useToastStore((s) => s.addToast);
+  const canCopy = useCanUse('study_plans') || role === 'admin';
 
   const [plan, setPlan] = useState<StudyPlan | null | undefined>(undefined);
   const [days, setDays] = useState<PlanDay[]>([]);
@@ -245,7 +247,7 @@ export function StudyPlanDetail() {
         onFollow={follow}
         onUnfollow={unfollow}
         onShare={share}
-        onCopy={user ? makeCopy : undefined}
+        onCopy={user && canCopy ? makeCopy : undefined}
         onDelete={canEdit ? remove : undefined}
         onToggleDayDone={toggleDay}
       />
