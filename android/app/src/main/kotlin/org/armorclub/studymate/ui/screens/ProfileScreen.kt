@@ -113,6 +113,7 @@ import org.armorclub.studymate.ui.components.SmCard
 import org.armorclub.studymate.ui.theme.AppTheme
 import org.armorclub.studymate.ui.theme.Radius
 import org.armorclub.studymate.ui.theme.Spacing
+import org.armorclub.studymate.data.auth.GoogleSignIn
 
 @Composable
 fun ProfileScreen(
@@ -623,6 +624,21 @@ private fun SignInContent(authRepository: AuthRepository, themeRepository: Theme
         }
     }
 
+    fun googleSignIn() {
+        scope.launch {
+            loading = true
+            error = null
+            val token = GoogleSignIn.requestIdToken(context)
+            when {
+                token.isSuccess -> authRepository.signInWithGoogle(token.getOrThrow())
+                    .onSuccess { Toast.makeText(context, "Welcome, ${it.fullName}", Toast.LENGTH_SHORT).show() }
+                    .onFailure { err -> error = err.localizedMessage ?: "Couldn't sign in with Google. Try again." }
+                else -> token.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }?.let { error = it }
+            }
+            loading = false
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.xl),
@@ -656,6 +672,19 @@ private fun SignInContent(authRepository: AuthRepository, themeRepository: Theme
 
         item(key = "form") {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SecondaryButton(
+                    text = "Continue with Google",
+                    onClick = ::googleSignIn,
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "or use email",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppTheme.colors.textMuted,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
+                )
                 if (isSignUp) {
                     SmTextField(value = name, onValueChange = { name = it }, label = "Full name")
                 }

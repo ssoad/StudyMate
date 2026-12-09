@@ -158,40 +158,47 @@ function isAdminEmail(email) {
 // Clients sign in with Google through Firebase and send the Firebase ID token.
 // The server checks Google's signature itself (public keys, no secret needed).
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'niyognest';
+// The Android app signs in with Google directly (Credential Manager), so it sends a
+// Google ID token issued for this Web client ID instead of a Firebase token.
+const GOOGLE_WEB_CLIENT_ID = process.env.GOOGLE_WEB_CLIENT_ID || '134528739418-7oa5et188apoqe42qhvuia02pjnjndfq.apps.googleusercontent.com';
 const FIREBASE_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
-let firebaseCerts = { keys: null, expires: 0 };
+const GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v1/certs';
+const certCache = new Map(); // url -> { keys, expires }
 
-async function getFirebaseCerts() {
-  if (firebaseCerts.keys && Date.now() < firebaseCerts.expires) return firebaseCerts.keys;
-  const resp = await fetch(FIREBASE_CERTS_URL);
+async function getCerts(url, force = false) {
+  const cached = certCache.get(url);
+  if (!force && cached && Date.now() < cached.expires) return cached.keys;
+  const resp = await fetch(url);
   if (!resp.ok) throw new Error(`Google keys HTTP ${resp.status}`);
   const maxAge = Number((resp.headers.get('cache-control') || '').match(/max-age=(\d+)/)?.[1] || 3600);
-  firebaseCerts = { keys: await resp.json(), expires: Date.now() + maxAge * 1000 };
-  return firebaseCerts.keys;
+  const keys = await resp.json();
+  certCache.set(url, { keys, expires: Date.now() + maxAge * 1000 });
+  return keys;
 }
 
-// Returns the verified token claims, or throws.
-async function verifyFirebaseIdToken(idToken) {
+// Accepts a Firebase ID token (web) or a Google ID token for our Web client ID
+// (Android). Returns the verified claims, or throws.
+async function verifyGoogleSignInToken(idToken) {
   const parts = String(idToken || '').split('.');
   if (parts.length !== 3) throw new Error('Malformed token');
   const [h, p, sig] = parts;
   const header = JSON.parse(Buffer.from(h, 'base64url').toString('utf8'));
   const claims = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
   if (header.alg !== 'RS256' || !header.kid) throw new Error('Unexpected token header');
-  let certs = await getFirebaseCerts();
-  if (!certs[header.kid]) {
-    firebaseCerts.expires = 0; // keys rotated: refetch once
-    certs = await getFirebaseCerts();
-  }
+  const isFirebase = claims.iss === `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
+  const isGoogle = claims.iss === 'https://accounts.google.com' || claims.iss === 'accounts.google.com';
+  if (!isFirebase && !isGoogle) throw new Error('Wrong issuer');
+  const url = isFirebase ? FIREBASE_CERTS_URL : GOOGLE_CERTS_URL;
+  let certs = await getCerts(url);
+  if (!certs[header.kid]) certs = await getCerts(url, true); // keys rotated: refetch once
   const cert = certs[header.kid];
   if (!cert) throw new Error('Unknown signing key');
   const ok = crypto.createVerify('RSA-SHA256').update(`${h}.${p}`).verify(cert, Buffer.from(sig, 'base64url'));
   if (!ok) throw new Error('Bad signature');
   const now = Math.floor(Date.now() / 1000);
-  if (claims.aud !== FIREBASE_PROJECT_ID) throw new Error('Wrong audience');
-  if (claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) throw new Error('Wrong issuer');
+  if (claims.aud !== (isFirebase ? FIREBASE_PROJECT_ID : GOOGLE_WEB_CLIENT_ID)) throw new Error('Wrong audience');
   if (!claims.sub || typeof claims.exp !== 'number' || claims.exp < now - 60 || (claims.iat || 0) > now + 300) throw new Error('Token expired or not yet valid');
-  if (claims.firebase?.sign_in_provider !== 'google.com') throw new Error('Not a Google sign-in');
+  if (isFirebase && claims.firebase?.sign_in_provider !== 'google.com') throw new Error('Not a Google sign-in');
   if (!claims.email || claims.email_verified !== true) throw new Error('Google email not verified');
   return claims;
 }
@@ -972,7 +979,7 @@ const server = http.createServer(async (req, res) => {
       if (grantType === 'id_token') {
         let claims;
         try {
-          claims = await verifyFirebaseIdToken(body.id_token);
+          claims = await verifyGoogleSignInToken(body.id_token);
         } catch (err) {
           console.warn(`[Auth] Google sign-in rejected from IP ${clientIp}: ${err.message}`);
           sendJson(res, 400, { error: 'invalid_grant', error_description: 'Google sign-in failed. Please try again.', message: 'Google sign-in failed. Please try again.' });

@@ -113,14 +113,26 @@ class AuthRepository(
             return@withContext Result.failure(IllegalArgumentException("Password must be at least 6 characters."))
         }
 
+        val bodyJson = buildJsonObject {
+            put("email", cleanEmail)
+            put("password", password)
+        }.toString()
+        tokenSignIn("password", bodyJson, cleanEmail)
+    }
+
+    /** Signs in with a Google ID token from Credential Manager (server: grant_type=id_token). */
+    suspend fun signInWithGoogle(idToken: String): Result<UserProfile> = withContext(Dispatchers.IO) {
+        val bodyJson = buildJsonObject {
+            put("provider", "google")
+            put("id_token", idToken)
+        }.toString()
+        tokenSignIn("id_token", bodyJson, null)
+    }
+
+    private suspend fun tokenSignIn(grantType: String, bodyJson: String, fallbackEmail: String?): Result<UserProfile> {
         try {
             val baseUrl = courseRepository.getBaseUrl().trimEnd('/')
-            val url = "$baseUrl/auth/v1/token?grant_type=password"
-
-            val bodyJson = buildJsonObject {
-                put("email", cleanEmail)
-                put("password", password)
-            }.toString()
+            val url = "$baseUrl/auth/v1/token?grant_type=$grantType"
 
             val request = Request.Builder()
                 .url(url)
@@ -139,19 +151,20 @@ class AuthRepository(
                 } catch (e: Exception) {
                     "Login failed (code ${response.code})"
                 }
-                return@withContext Result.failure(Exception(errorMsg))
+                return Result.failure(Exception(errorMsg))
             }
 
             val authResp = json.decodeFromString<AuthTokenResponse>(respBody)
             val token = authResp.accessToken
-                ?: return@withContext Result.failure(Exception("Sign-in response had no session. Try again."))
+                ?: return Result.failure(Exception("Sign-in response had no session. Try again."))
             val userId = authResp.user?.id ?: "user_${System.currentTimeMillis()}"
-            val name = authResp.user?.userMeta("full_name")?.takeIf { it.isNotBlank() } ?: cleanEmail.substringBefore('@')
+            val email = authResp.user?.email?.takeIf { it.isNotBlank() }?.lowercase() ?: fallbackEmail.orEmpty()
+            val name = authResp.user?.userMeta("full_name")?.takeIf { it.isNotBlank() } ?: email.substringBefore('@')
             val role = authResp.user?.appMeta("role") ?: "student"
 
             val profile = UserProfile(
                 id = userId,
-                email = cleanEmail,
+                email = email,
                 fullName = name,
                 role = role,
                 points = 0 // replaced below with the server value
@@ -167,12 +180,12 @@ class AuthRepository(
                 avatarUrl = row?.avatarUrl?.takeIf { it.isNotBlank() }
             )
             persistUser(token, withServerData)
-            Result.success(withServerData)
+            return Result.success(withServerData)
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e("AuthRepository", "Sign in error", e)
-            Result.failure(e)
+            return Result.failure(e)
         }
     }
 

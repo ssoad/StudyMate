@@ -13,8 +13,8 @@ android {
     applicationId = "org.armorclub.studymate"
     minSdk = 26
     targetSdk = 36
-    versionCode = 7
-    versionName = "1.1.5"
+    versionCode = 8
+    versionName = "1.1.6"
   }
 
   // Release signing comes from android/keystore.properties (gitignored),
@@ -100,6 +100,9 @@ dependencies {
 
   // Networking, JSON serialization & Image loading
   implementation(libs.okhttp)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.coil.compose)
 }
