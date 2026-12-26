@@ -165,7 +165,7 @@ data class Note(
 data class UserProfile(
     val id: String,
     val email: String,
-    @SerialName("full_name") val fullName: String = "StudyMate Student",
+    @SerialName("full_name") val fullName: String = "NiyogNest Student",
     @SerialName("avatar_url") val avatarUrl: String? = null,
     val role: String = "student",
     val points: Int = 0,

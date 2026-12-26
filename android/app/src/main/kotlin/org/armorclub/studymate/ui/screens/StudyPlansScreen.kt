@@ -1047,7 +1047,7 @@ private fun PlanCatalogView(
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         ScreenHeader(
             title = "Exam Roadmaps",
-            subtitle = "${plans.size} structured StudyMate tracks",
+            subtitle = "${plans.size} structured study tracks",
             leading = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = c.textPrimary)

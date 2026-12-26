@@ -92,6 +92,7 @@ class AccessRepository(
         http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
+                if (resp.code == 401) authRepository.onUnauthorized()
                 // PostgREST returns {"message": "..."} for raised exceptions.
                 val message = runCatching { json.decodeFromString<Map<String, String?>>(text)["message"] }.getOrNull()
                 throw IllegalStateException(message ?: "Request failed (${resp.code})")

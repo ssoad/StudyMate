@@ -202,3 +202,47 @@ export const useRedeemDialog = create<RedeemState>((set) => ({
   show: () => set({ open: true }),
   hide: () => set({ open: false }),
 }));
+
+// ---------- video course visibility (admin + explicitly assigned users only) ----------
+interface CourseAccessState {
+  loaded: boolean;
+  canSeeVideoCourses: boolean;
+  assignedCount: number;
+  refresh: (userId?: string | null, isAdmin?: boolean) => Promise<void>;
+  reset: () => void;
+}
+
+export const useCourseAccessStore = create<CourseAccessState>((set) => ({
+  loaded: false,
+  canSeeVideoCourses: false,
+  assignedCount: 0,
+  refresh: async (userId, isAdmin = false) => {
+    if (!userId) {
+      set({ loaded: true, canSeeVideoCourses: false, assignedCount: 0 });
+      return;
+    }
+    if (isAdmin) {
+      set({ loaded: true, canSeeVideoCourses: true, assignedCount: 1 });
+      return;
+    }
+    try {
+      const { count, error } = await supabase!
+        .from('courses')
+        .select('id', { count: 'exact', head: true });
+      if (error) {
+        set({ loaded: true, canSeeVideoCourses: false, assignedCount: 0 });
+        return;
+      }
+      const n = count ?? 0;
+      set({ loaded: true, canSeeVideoCourses: n > 0, assignedCount: n });
+    } catch {
+      set({ loaded: true, canSeeVideoCourses: false, assignedCount: 0 });
+    }
+  },
+  reset: () => set({ loaded: false, canSeeVideoCourses: false, assignedCount: 0 }),
+}));
+
+/** True only for admins or students explicitly assigned to at least one video course. */
+export function useCanSeeVideoCourses(): boolean {
+  return useCourseAccessStore((s) => s.canSeeVideoCourses);
+}

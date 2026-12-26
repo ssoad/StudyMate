@@ -1,5 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.util.StoreRules
+
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -194,7 +196,7 @@ fun LessonPlayerScreen(
 
     val lesson = currentLesson
     val activeCourse = course
-    if (lesson == null || activeCourse == null) {
+    if (lesson == null || activeCourse == null || !enrollmentRepository.isCourseApproved(courseId, currentUser, activeCourse.price)) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -511,14 +513,18 @@ private fun LockedVideo(
             Spacer(Modifier.height(Spacing.xs))
             Text("This lesson is locked", style = MaterialTheme.typography.titleSmall, color = Color.White)
             Text(
-                "Enroll to watch every lesson and open the course files.",
+                if (StoreRules.canSell) "Enroll to watch every lesson and open the course files."
+                else "Members can watch every lesson and open the course files.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(Spacing.sm))
             val priceText = price?.takeIf { it > 0 }?.let { " · ৳" + "%,d".format(it.toInt()) }.orEmpty()
-            PrimaryButton(if (signedIn) "Enroll$priceText" else "Sign in to enroll", onClick = onEnroll)
+            when {
+                !signedIn -> PrimaryButton("Sign in", onClick = onEnroll)
+                StoreRules.canSell -> PrimaryButton("Enroll$priceText", onClick = onEnroll)
+            }
         }
     }
 }

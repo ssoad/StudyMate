@@ -152,10 +152,23 @@ internal fun MainShell(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
+            val currentUser by authRepository.currentUser.collectAsState()
+            val enrollments by enrollmentRepository.enrollments.collectAsState()
+            val showVideoCourses = remember(currentUser, enrollments) {
+                val u = currentUser
+                val isAdmin = u != null && (
+                    u.role.equals("admin", ignoreCase = true) ||
+                    u.email.equals("admin@studymate.org", ignoreCase = true) ||
+                    u.email.equals("admin@studymate.local", ignoreCase = true)
+                )
+                isAdmin || (u != null && enrollments.values.any { it.isApproved })
+            }
             AppDrawer(
                 authRepository = authRepository,
                 themeRepository = themeRepository,
+                prepRepository = prepRepository,
                 currentTab = tab,
+                showVideoCourses = showVideoCourses,
                 onSelectTab = { t -> closeDrawerThen { tab = t } },
                 onOpenLibraryTrack = { tr -> closeDrawerThen { libraryTrack = tr; tab = Tab.Library } },
                 onOpenPracticeTab = { pTab -> closeDrawerThen { practiceTab = pTab; tab = Tab.Practice } },
@@ -304,7 +317,9 @@ internal fun MainShell(
 private fun AppDrawer(
     authRepository: AuthRepository,
     themeRepository: ThemeRepository,
+    prepRepository: PrepRepository,
     currentTab: Tab,
+    showVideoCourses: Boolean,
     onSelectTab: (Tab) -> Unit,
     onOpenLibraryTrack: (String) -> Unit,
     onOpenPracticeTab: (String) -> Unit,
@@ -319,6 +334,11 @@ private fun AppDrawer(
     val user by authRepository.currentUser.collectAsState()
     val isLoggedIn by authRepository.isLoggedIn.collectAsState()
     val themeMode by themeRepository.themeMode.collectAsState()
+    val prepCourses by prepRepository.courseSummaries.collectAsState()
+
+    LaunchedEffect(Unit) {
+        prepRepository.getCourseSummaries()
+    }
 
     ModalDrawerSheet(
         drawerContainerColor = AppTheme.colors.drawerBackground,
@@ -341,7 +361,7 @@ private fun AppDrawer(
                     modifier = Modifier.size(28.dp).clip(RoundedCornerShape(Radius.xs))
                 )
                 Spacer(Modifier.width(Spacing.sm))
-                Text("StudyMate", style = MaterialTheme.typography.titleLarge)
+                Text("NiyogNest", style = MaterialTheme.typography.titleLarge)
             }
 
             Row(
@@ -371,11 +391,24 @@ private fun AppDrawer(
             DrawerItem("Home", Icons.Outlined.Home, currentTab == Tab.Home) { onSelectTab(Tab.Home) }
 
             DrawerGroupLabel("LEARN")
-            DrawerItem("My Video Courses", Icons.Outlined.MenuBook, onClick = onOpenMyLearning)
+            if (showVideoCourses) {
+                DrawerItem("My Video Courses", Icons.Outlined.MenuBook, onClick = onOpenMyLearning)
+            }
             DrawerItem("Study Plan", Icons.Outlined.CalendarToday, onClick = onOpenStudyPlans)
             DrawerItem("Syllabus", Icons.Outlined.ListAlt) { onOpenLibraryTrack("syllabus") }
-            DrawerItem("Study Contents", Icons.Outlined.AutoStories, currentTab == Tab.Library) { onOpenLibraryTrack("learn") }
-            DrawerItem("AD (ICT) Crash Course", Icons.Outlined.LocalFireDepartment, badge = "54") { onOpenLibraryTrack("bb-ad-ict") }
+            val navCourses = prepCourses.filter { it.showInNav }
+            if (navCourses.isEmpty()) {
+                DrawerItem("Study Contents", Icons.Outlined.AutoStories, currentTab == Tab.Library) { onOpenLibraryTrack("learn") }
+            } else {
+                navCourses.forEach { course ->
+                    DrawerItem(
+                        label = course.title,
+                        icon = if (course.isCrash) Icons.Outlined.LocalFireDepartment else Icons.Outlined.AutoStories,
+                        selected = currentTab == Tab.Library && !course.isCrash,
+                        badge = if (course.isCrash && course.lessonCount > 0) "${course.lessonCount}" else null
+                    ) { onOpenLibraryTrack(course.key) }
+                }
+            }
             DrawerItem("News & Digests", Icons.Outlined.Newspaper) { onOpenResourceSection("digests") }
 
             DrawerGroupLabel("PRACTICE")

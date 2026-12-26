@@ -1,5 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.util.StoreRules
+
 import org.armorclub.studymate.ui.components.formatEnds
 import org.armorclub.studymate.data.model.AccessLevels
 import androidx.compose.material.icons.outlined.CardGiftcard
@@ -8,6 +10,10 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Chat
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -114,6 +120,14 @@ import org.armorclub.studymate.ui.theme.AppTheme
 import org.armorclub.studymate.ui.theme.Radius
 import org.armorclub.studymate.ui.theme.Spacing
 import org.armorclub.studymate.data.auth.GoogleSignIn
+import org.armorclub.studymate.ui.components.GoogleSignInButton
+import org.armorclub.studymate.ui.components.OrDivider
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 
 @Composable
 fun ProfileScreen(
@@ -134,18 +148,22 @@ fun ProfileScreen(
             .fillMaxSize()
             .statusBarsPadding()
     ) {
+        val signedIn = isLoggedIn && currentUser != null
+        // Signed out, this is an auth screen: just the menu, no title or settings.
         ScreenHeader(
-            title = "Account",
+            title = if (signedIn) "Account" else "",
             leading = {
                 IconButton(onClick = onOpenDrawer) {
                     Icon(Icons.Outlined.Menu, contentDescription = "Open menu", tint = AppTheme.colors.textPrimary)
                 }
             },
-            actions = {
-                IconButton(onClick = onNavigateToSettings) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = AppTheme.colors.textPrimary)
+            actions = if (signedIn) {
+                {
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = AppTheme.colors.textPrimary)
+                    }
                 }
-            }
+            } else null
         )
 
         val user = currentUser
@@ -163,10 +181,11 @@ fun ProfileScreen(
                 onSelectCourse = onSelectCourse,
                 onOpenSettings = onNavigateToSettings,
                 onSaveProfile = { name, bio -> authRepository.updateProfile(name, bio) },
-                onSignOut = { authRepository.signOut() }
+                onSignOut = { authRepository.signOut() },
+                onDeleteAccount = { authRepository.deleteAccount() }
             )
         } else {
-            SignInContent(authRepository = authRepository, themeRepository = themeRepository)
+            SignInContent(authRepository = authRepository)
         }
     }
 }
@@ -188,9 +207,15 @@ private fun SignedInContent(
     onSelectCourse: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onSaveProfile: suspend (name: String, bio: String) -> String?,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onDeleteAccount: suspend () -> String?
 ) {
     val context = LocalContext.current
+    val deleteScope = rememberCoroutineScope()
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleteText by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
     var showEditProfile by remember { mutableStateOf(false) }
     var courses by remember { mutableStateOf<List<Course>>(emptyList()) }
     val progressMap by progressRepository.progressMap.collectAsState()
@@ -285,13 +310,14 @@ private fun SignedInContent(
                 SettingsRow(
                     title = if (level > 0 && current != null) current.planName else "Free plan",
                     subtitle = if (level > 0 && current != null) "${AccessLevels.label(level)} · ${formatEnds(current.endsAt)}"
-                    else "Upgrade for the full question bank, mocks, written answers and library",
+                    else if (StoreRules.canSell) "Upgrade for the full question bank, mocks, written answers and library"
+                    else "Members get the full question bank, mocks, written answers and library",
                     icon = Icons.Outlined.WorkspacePremium,
                     tint = if (level > 0) RowTint.Success else RowTint.Accent,
-                    showChevron = level < 2,
-                    onClick = if (level < 2) ({ access?.showUpgrade() }) else null
+                    showChevron = StoreRules.canSell && level < 2,
+                    onClick = if (StoreRules.canSell && level < 2) ({ access?.showUpgrade() }) else null
                 )
-                SettingsRow(
+                if (StoreRules.canSell) SettingsRow(
                     title = "Redeem a code",
                     icon = Icons.Outlined.CardGiftcard,
                     tint = RowTint.Neutral,
@@ -302,18 +328,10 @@ private fun SignedInContent(
             }
         }
 
-        // Courses
-        item(key = "courses") {
-            SettingsGroup(title = "Your courses") {
-                if (rows.isEmpty()) {
-                    SettingsRow(
-                        title = "Browse courses",
-                        subtitle = "Courses you enroll in or start show up here",
-                        icon = Icons.Outlined.School,
-                        showChevron = true,
-                        onClick = { courses.firstOrNull()?.let { onSelectCourse(it.id) } }
-                    )
-                } else {
+        // Courses (strictly shown only if assigned to at least one course)
+        if (rows.isNotEmpty()) {
+            item(key = "courses") {
+                SettingsGroup(title = "Your courses") {
                     rows.forEachIndexed { i, row ->
                         CourseProgressItem(row, divider = i > 0, onClick = { onSelectCourse(row.course.id) })
                     }
@@ -347,7 +365,7 @@ private fun SignedInContent(
         item(key = "support") {
             SettingsGroup(title = "Support") {
                 SettingsRow(
-                    title = "Share StudyMate",
+                    title = "Share NiyogNest",
                     icon = Icons.Outlined.Share,
                     tint = RowTint.Neutral,
                     showChevron = true,
@@ -356,9 +374,9 @@ private fun SignedInContent(
                             Intent.createChooser(
                                 Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "Prepare for AD (ICT) with StudyMate: ${BundledCourses.FALLBACK_WEB_URL}")
+                                    putExtra(Intent.EXTRA_TEXT, "Prepare for AD (ICT) with NiyogNest: ${BundledCourses.FALLBACK_WEB_URL}")
                                 },
-                                "Share StudyMate"
+                                "Share NiyogNest"
                             )
                         )
                     }
@@ -374,6 +392,39 @@ private fun SignedInContent(
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BundledCourses.FALLBACK_WEB_URL))) }
                     }
                 )
+                SettingsRow(
+                    title = "Privacy policy",
+                    icon = Icons.Outlined.Policy,
+                    tint = RowTint.Neutral,
+                    showChevron = true,
+                    divider = true,
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BundledCourses.FALLBACK_WEB_URL.trimEnd('/') + "/privacy"))) }
+                    }
+                )
+                SettingsRow(
+                    title = "Contact support on WhatsApp",
+                    icon = Icons.Outlined.Chat,
+                    tint = RowTint.Neutral,
+                    value = StoreRules.SUPPORT_WHATSAPP,
+                    showChevron = true,
+                    divider = true,
+                    onClick = {
+                        val digits = StoreRules.SUPPORT_WHATSAPP.filter { it.isDigit() }
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits"))) }
+                    }
+                )
+                SettingsRow(
+                    title = "Email support",
+                    icon = Icons.Outlined.Email,
+                    tint = RowTint.Neutral,
+                    value = StoreRules.SUPPORT_EMAIL,
+                    showChevron = true,
+                    divider = true,
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${StoreRules.SUPPORT_EMAIL}"))) }
+                    }
+                )
             }
         }
 
@@ -386,9 +437,17 @@ private fun SignedInContent(
                     destructive = true,
                     onClick = { confirmSignOut = true }
                 )
+                SettingsRow(
+                    title = "Delete account",
+                    subtitle = "Permanently delete your account and data",
+                    icon = Icons.Outlined.DeleteForever,
+                    destructive = true,
+                    divider = true,
+                    onClick = { deleteText = ""; deleteError = null; confirmDelete = true }
+                )
             }
             Text(
-                "StudyMate ${BuildConfig.VERSION_NAME}",
+                "NiyogNest ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodySmall,
                 color = AppTheme.colors.textMuted,
                 textAlign = TextAlign.Center,
@@ -441,6 +500,52 @@ private fun SignedInContent(
             initialBio = currentUser.bio.orEmpty(),
             onSave = onSaveProfile,
             onDismiss = { showEditProfile = false }
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) confirmDelete = false },
+            containerColor = AppTheme.colors.surfaceElevated,
+            title = { Text("Delete your account?", color = AppTheme.colors.textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text(
+                        "This permanently deletes $email and everything in it: progress, test results, study plans, posts, uploads and any paid plan. It can't be undone.",
+                        color = AppTheme.colors.textSecondary
+                    )
+                    OutlinedTextField(
+                        value = deleteText,
+                        onValueChange = { deleteText = it },
+                        singleLine = true,
+                        enabled = !deleting,
+                        label = { Text("Type DELETE to confirm") }
+                    )
+                    deleteError?.let { Text(it, color = AppTheme.colors.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = deleteText.trim() == "DELETE" && !deleting,
+                    onClick = {
+                        deleting = true
+                        deleteError = null
+                        deleteScope.launch {
+                            val err = onDeleteAccount()
+                            deleting = false
+                            if (err == null) {
+                                confirmDelete = false
+                                Toast.makeText(context, "Your account has been deleted", Toast.LENGTH_LONG).show()
+                            } else {
+                                deleteError = err
+                            }
+                        }
+                    }
+                ) { Text(if (deleting) "Deleting…" else "Delete", color = AppTheme.colors.error) }
+            },
+            dismissButton = {
+                TextButton(enabled = !deleting, onClick = { confirmDelete = false }) { Text("Cancel", color = AppTheme.colors.textSecondary) }
+            }
         )
     }
 
@@ -589,19 +694,27 @@ private fun CourseProgressItem(row: CourseProgressRow, divider: Boolean, onClick
 }
 
 @Composable
-private fun SignInContent(authRepository: AuthRepository, themeRepository: ThemeRepository) {
+private fun SignInContent(authRepository: AuthRepository) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
 
     var isSignUp by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(false) }
+    // Which action is running, so only that button shows a spinner.
+    var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val loading = busy != null
 
     fun submit() {
+        if (loading) return
+        if (isSignUp && name.isBlank()) {
+            error = "Enter your name."
+            return
+        }
         if (email.isBlank() || password.isBlank()) {
             error = "Enter your email and password."
             return
@@ -610,12 +723,13 @@ private fun SignInContent(authRepository: AuthRepository, themeRepository: Theme
             error = "Password must be at least 8 characters."
             return
         }
+        focus.clearFocus()
         scope.launch {
-            loading = true
+            busy = "email"
             error = null
             val result = if (isSignUp) authRepository.signUp(email.trim(), password, name.trim())
             else authRepository.signIn(email.trim(), password)
-            loading = false
+            busy = null
             result.onSuccess {
                 Toast.makeText(context, "Welcome, ${it.fullName}", Toast.LENGTH_SHORT).show()
             }.onFailure { err ->
@@ -625,8 +739,9 @@ private fun SignInContent(authRepository: AuthRepository, themeRepository: Theme
     }
 
     fun googleSignIn() {
+        if (loading) return
         scope.launch {
-            loading = true
+            busy = "google"
             error = null
             val token = GoogleSignIn.requestIdToken(context)
             when {
@@ -635,70 +750,80 @@ private fun SignInContent(authRepository: AuthRepository, themeRepository: Theme
                     .onFailure { err -> error = err.localizedMessage ?: "Couldn't sign in with Google. Try again." }
                 else -> token.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }?.let { error = it }
             }
-            loading = false
+            busy = null
         }
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item(key = "brand") {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = Spacing.lg)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.widthIn(max = 420.dp).padding(top = Spacing.xl, bottom = Spacing.xl)
+            ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_studymate_logo),
                     contentDescription = null,
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(64.dp)
                         .clip(RoundedCornerShape(Radius.card))
                 )
-                Spacer(Modifier.height(Spacing.md))
+                Spacer(Modifier.height(Spacing.lg))
                 Text(
-                    if (isSignUp) "Create your account" else "Sign in to StudyMate",
+                    if (isSignUp) "Create your account" else "Welcome back",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = AppTheme.colors.textPrimary
+                    color = AppTheme.colors.textPrimary,
+                    textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(Spacing.xxs))
+                Spacer(Modifier.height(Spacing.xs))
                 Text(
-                    "Track progress, keep notes, and pick up where you left off on any device.",
+                    if (isSignUp) "Save your progress and notes, and study on any device."
+                    else "Sign in to pick up where you left off.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = AppTheme.colors.textSecondary,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(Spacing.lg))
             }
         }
 
         item(key = "form") {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SecondaryButton(
-                    text = "Continue with Google",
+            Column(
+                Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                GoogleSignInButton(
                     onClick = ::googleSignIn,
-                    enabled = !loading,
+                    enabled = !loading || busy == "google",
+                    loading = busy == "google",
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text(
-                    "or use email",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppTheme.colors.textMuted,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
+                OrDivider("or continue with email", Modifier.padding(vertical = Spacing.xs))
                 if (isSignUp) {
-                    SmTextField(value = name, onValueChange = { name = it }, label = "Full name")
+                    SmTextField(
+                        value = name,
+                        onValueChange = { name = it; error = null },
+                        label = "Full name",
+                        imeAction = ImeAction.Next
+                    )
                 }
                 SmTextField(
                     value = email,
-                    onValueChange = { email = it },
+                    onValueChange = { email = it; error = null },
                     label = "Email",
-                    keyboardType = KeyboardType.Email
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next
                 )
                 SmTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = { password = it; error = null },
                     label = "Password",
                     keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done,
+                    onDone = ::submit,
+                    supporting = if (isSignUp) "At least 8 characters" else null,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailing = {
                         IconButton(onClick = { showPassword = !showPassword }) {
@@ -711,55 +836,54 @@ private fun SignInContent(authRepository: AuthRepository, themeRepository: Theme
                     }
                 )
                 error?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.error)
-                }
-                Spacer(Modifier.height(Spacing.xxs))
-                if (loading) {
-                    Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(color = AppTheme.colors.primary, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    }
-                } else {
-                    PrimaryButton(
-                        text = if (isSignUp) "Create account" else "Sign in",
-                        onClick = ::submit,
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppTheme.colors.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Radius.xs))
+                            .background(AppTheme.colors.errorContainer)
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
                     )
                 }
-                GhostButton(
-                    text = if (isSignUp) "Already have an account? Sign in" else "New here? Create an account",
-                    onClick = { isSignUp = !isSignUp; error = null },
-                    modifier = Modifier.fillMaxWidth()
+                PrimaryButton(
+                    text = if (isSignUp) "Create account" else "Sign in",
+                    onClick = ::submit,
+                    enabled = !loading || busy == "email",
+                    loading = busy == "email",
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.xxs).heightIn(min = 48.dp)
                 )
+                Row(
+                    Modifier.fillMaxWidth().padding(top = Spacing.xs),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (isSignUp) "Already have an account?" else "New to NiyogNest?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppTheme.colors.textSecondary
+                    )
+                    GhostButton(
+                        text = if (isSignUp) "Sign in" else "Create an account",
+                        onClick = { isSignUp = !isSignUp; error = null }
+                    )
+                }
                 if (BuildConfig.DEBUG) {
-                    SecondaryButton(
-                        text = "Demo sign in (debug build)",
-                        enabled = !loading,
+                    GhostButton(
+                        text = "Demo sign in (debug build only)",
+                        contentColor = AppTheme.colors.textMuted,
                         onClick = {
-                            scope.launch {
-                                loading = true
+                            if (!loading) scope.launch {
+                                busy = "demo"
                                 error = null
                                 val result = authRepository.signInAsDemo()
-                                loading = false
+                                busy = null
                                 result.onFailure { err -> error = err.localizedMessage }
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-            }
-        }
-
-        item(key = "appearance") {
-            val themeMode by themeRepository.themeMode.collectAsState()
-            Column(Modifier.fillMaxWidth()) {
-                SectionHeader("Appearance")
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-                ) {
-                    ThemeMode.entries.forEach { mode ->
-                        FilterPill(mode.title, selected = themeMode == mode, onClick = { themeRepository.setThemeMode(mode) })
-                    }
                 }
             }
         }
@@ -772,6 +896,9 @@ private fun SmTextField(
     onValueChange: (String) -> Unit,
     label: String,
     keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Default,
+    onDone: (() -> Unit)? = null,
+    supporting: String? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -782,7 +909,14 @@ private fun SmTextField(
         label = { Text(label) },
         singleLine = true,
         visualTransformation = visualTransformation,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            imeAction = imeAction,
+            capitalization = if (keyboardType == KeyboardType.Text) KeyboardCapitalization.Words else KeyboardCapitalization.None,
+            autoCorrectEnabled = keyboardType == KeyboardType.Text
+        ),
+        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
+        supportingText = supporting?.let { { Text(it) } },
         trailingIcon = trailing,
         shape = RoundedCornerShape(Radius.control),
         colors = OutlinedTextFieldDefaults.colors(

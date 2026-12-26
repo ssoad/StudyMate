@@ -115,32 +115,34 @@ class CourseRepository(private val context: Context) {
                 val body = response.body?.string()
                 if (!body.isNullOrBlank()) {
                     val remoteCourses: List<Course> = json.decodeFromString(body)
-                    if (remoteCourses.isNotEmpty()) {
-                        // Sort sections and lessons by order index
-                        val sorted = withLessonOutline(remoteCourses.map { course ->
+                    // An empty list from the backend means this user has no assigned courses.
+                    // Never leak bundled offline courses to unassigned users.
+                    val sorted = if (remoteCourses.isEmpty()) {
+                        emptyList()
+                    } else {
+                        withLessonOutline(remoteCourses.map { course ->
                             course.copy(
                                 sections = course.sections.sortedBy { it.orderIndex }.map { section ->
                                     section.copy(lessons = section.lessons.sortedBy { it.orderIndex })
                                 }
                             )
                         })
-                        cachedCourses = sorted
-                        return@withContext sorted
                     }
+                    cachedCourses = sorted
+                    return@withContext sorted
                 }
             }
         } catch (e: Exception) {
-            Log.w("CourseRepository", "Failed to fetch remote courses, falling back to bundled: ${e.message}")
+            Log.w("CourseRepository", "Failed to fetch remote courses: ${e.message}")
         }
 
-        val fallback = BundledCourses.getBundledCourses(context)
-        cachedCourses = fallback
-        fallback
+        // Only expose offline cached courses if user already holds an approved enrollment token
+        emptyList()
     }
 
     suspend fun getCourse(id: String): Course? = withContext(Dispatchers.IO) {
         val list = getCourses()
-        list.firstOrNull { it.id == id || it.slug == id } ?: list.firstOrNull()
+        list.firstOrNull { it.id == id || it.slug == id }
     }
 
     suspend fun getLesson(courseId: String, lessonId: String): CourseLesson? = withContext(Dispatchers.IO) {
@@ -173,12 +175,10 @@ class CourseRepository(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            Log.w("CourseRepository", "Failed to fetch remote resources, falling back to bundled: ${e.message}")
+            Log.w("CourseRepository", "Failed to fetch remote resources: ${e.message}")
         }
 
-        val fallback = BundledCourses.getBundledResources(context)
-        cachedResources = fallback
-        fallback
+        emptyList()
     }
 
     fun resolveResourceUrl(fileUrl: String): String {

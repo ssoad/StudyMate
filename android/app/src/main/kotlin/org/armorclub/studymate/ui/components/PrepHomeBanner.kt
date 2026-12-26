@@ -86,6 +86,10 @@ fun PrepHomeBanner(
     }
 
     val s = summary
+    val courseSummaries by prepRepository.courseSummaries.collectAsState()
+    val resolvedCourses = if (courseSummaries.isNotEmpty()) courseSummaries else s?.courses.orEmpty()
+    val learnCourse = resolvedCourses.firstOrNull { !it.isCrash }
+    val crashCourses = resolvedCourses.filter { it.isCrash }
     val accuracy = if (s != null && s.mcqSolved > 0) "${(s.mcqCorrect * 100) / s.mcqSolved}%" else "—"
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -122,7 +126,8 @@ fun PrepHomeBanner(
                     Icon(Icons.Outlined.PlayArrow, null, tint = c.primary, modifier = Modifier.size(24.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Pick Your Study Plan", style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
-                        Text("21 daily roadmaps (Bank, BPSC, BUET-set, Govt, AD ICT)", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                        val planSub = if ((s?.officialPlansCount ?: 0) > 0) "${s?.officialPlansCount} daily roadmaps (Bank, BPSC, BUET, Govt)" else "Guided daily study roadmaps"
+                        Text(planSub, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                     }
                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = c.primary, modifier = Modifier.size(18.dp))
                 }
@@ -141,8 +146,10 @@ fun PrepHomeBanner(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                 StatChip("Accuracy", accuracy, Modifier.weight(1f))
                 StatChip("Answered", "${s?.mcqSolved ?: 0}", Modifier.weight(1f))
-                StatChip("Read", "${s?.lessonsRead ?: 0}/${s?.lessonsTotal ?: 451}", Modifier.weight(1f))
-                StatChip("Viva", "${s?.vivaMastered ?: 0}/${s?.vivaTotal ?: 250}", Modifier.weight(1f))
+                val lessonsTotText = if ((s?.lessonsTotal ?: 0) > 0) "/${s?.lessonsTotal}" else ""
+                val vivaTotText = if ((s?.vivaTotal ?: 0) > 0) "/${s?.vivaTotal}" else ""
+                StatChip("Read", "${s?.lessonsRead ?: 0}$lessonsTotText", Modifier.weight(1f))
+                StatChip("Viva", "${s?.vivaMastered ?: 0}$vivaTotText", Modifier.weight(1f))
             }
         }
 
@@ -152,26 +159,33 @@ fun PrepHomeBanner(
             FilterPill("Syllabus", false, { onOpenLibrary("syllabus") })
         }
 
+        val studyItems = remember(s, learnCourse, crashCourses) {
+            buildList {
+                add(Triple("MCQ", if ((s?.mcqsTotal ?: 0) > 0) "${java.text.NumberFormat.getInstance().format(s?.mcqsTotal)} Qs · By subject" else "Topic MCQ Bank", Icons.Outlined.Quiz to { onOpenPracticeTab("bank") }))
+                add(Triple(learnCourse?.shortTitle ?: "Study Contents", if ((learnCourse?.lessonCount ?: s?.lessonsTotal ?: 0) > 0) "${learnCourse?.lessonCount ?: s?.lessonsTotal} EN/BN lessons" else "EN/BN lessons", Icons.Outlined.AutoStories to { onOpenLibrary(learnCourse?.key ?: "learn") }))
+                add(Triple("Written", if ((s?.writtenTotal ?: 0) > 0) "${java.text.NumberFormat.getInstance().format(s?.writtenTotal)} written guides" else "Written model guides", Icons.Outlined.EditNote to { onOpenPracticeTab("written") }))
+                add(Triple("Mock Test", "Timed & negative mark", Icons.Outlined.Timer to { onOpenPracticeTab("models") }))
+                add(Triple("Question Bank", if ((s?.pastPapersTotal ?: s?.papersTotal ?: 0) > 0) "${s?.pastPapersTotal ?: s?.papersTotal} papers · Orgs" else "Past papers · Orgs", Icons.Outlined.Layers to { onOpenPracticeTab("past") }))
+                add(Triple("Viva Prep", if ((s?.vivaTotal ?: 0) > 0) "${s?.vivaTotal} cards & mock viva" else "Cards & mock viva", Icons.Outlined.Style to onOpenViva))
+                crashCourses.forEach { cc ->
+                    add(Triple(cc.shortTitle.ifBlank { cc.title }, "${cc.lessonCount} targeted lessons", Icons.Outlined.LocalFireDepartment to { onOpenLibrary(cc.key) }))
+                }
+                add(Triple("Study Plans", if ((s?.officialPlansCount ?: 0) > 0) "${s?.officialPlansCount} official roadmaps" else "Daily roadmaps", Icons.Outlined.CalendarToday to onOpenStudyPlans))
+                add(Triple("Live Exams", if ((s?.liveMocksTotal ?: 0) > 0) "${s?.liveMocksTotal} full mock papers" else "Full mock papers", Icons.Outlined.Quiz to { onOpenPracticeTab("live") }))
+                add(Triple("Daily Digests", if ((s?.digestsTotal ?: 0) > 0) "${s?.digestsTotal} PDF briefings" else "PDF briefings", Icons.Outlined.Newspaper to { onOpenResourcesSection("digests") }))
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                StartStudyingCard("MCQ", "20,398 Qs · By subject", Icons.Outlined.Quiz, Modifier.weight(1f)) { onOpenPracticeTab("bank") }
-                StartStudyingCard("Study Contents", "397 EN/BN lessons", Icons.Outlined.AutoStories, Modifier.weight(1f)) { onOpenLibrary("learn") }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                StartStudyingCard("Written", "7,283 written guides", Icons.Outlined.EditNote, Modifier.weight(1f)) { onOpenPracticeTab("written") }
-                StartStudyingCard("Mock Test", "Timed & negative mark", Icons.Outlined.Timer, Modifier.weight(1f)) { onOpenPracticeTab("models") }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                StartStudyingCard("Question Bank", "358 papers · Orgs", Icons.Outlined.Layers, Modifier.weight(1f)) { onOpenPracticeTab("past") }
-                StartStudyingCard("Viva Prep", "250 cards & mock viva", Icons.Outlined.Style, Modifier.weight(1f)) { onOpenViva() }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                StartStudyingCard("AD Crash Course", "54 targeted lessons", Icons.Outlined.LocalFireDepartment, Modifier.weight(1f)) { onOpenLibrary("bb-ad-ict") }
-                StartStudyingCard("Study Plans", "21 official roadmaps", Icons.Outlined.CalendarToday, Modifier.weight(1f)) { onOpenStudyPlans() }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                StartStudyingCard("Live Exams", "39 full mock papers", Icons.Outlined.Quiz, Modifier.weight(1f)) { onOpenPracticeTab("live") }
-                StartStudyingCard("Daily Digests", "28 PDF briefings", Icons.Outlined.Newspaper, Modifier.weight(1f)) { onOpenResourcesSection("digests") }
+            studyItems.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    pair.forEach { (title, subtitle, iconAction) ->
+                        StartStudyingCard(title, subtitle, iconAction.first, Modifier.weight(1f), iconAction.second)
+                    }
+                    if (pair.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
 

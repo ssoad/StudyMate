@@ -243,13 +243,13 @@ fun FullScreenNotesScreen(
                                 }
                                 isSaving = false
                             }
-                            Toast.makeText(context, "Timestamp [$formattedTimestamp] inserted!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Timestamp $formattedTimestamp added", Toast.LENGTH_SHORT).show()
                         },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Icon(Icons.Default.AddComment, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Video Timestamp [$formattedTimestamp]", fontSize = 12.sp)
+                        Text("Add timestamp $formattedTimestamp", style = MaterialTheme.typography.labelMedium)
                     }
 
                     if (isSaving) {
@@ -343,11 +343,12 @@ private fun InstalledAppsBar(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Open Note In External Apps:",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                    text = "Open in another app",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AppTheme.colors.textSecondary
                 )
                 Text(
-                    text = "Choose App ↗",
+                    text = "Choose app",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = AppTheme.colors.primary,
                         fontWeight = FontWeight.SemiBold
@@ -366,7 +367,7 @@ private fun InstalledAppsBar(
                 ) {
                     Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Open in Any Installed Note App (Keep, OneNote, etc.)", fontSize = 12.sp)
+                    Text("Open in a notes app (Keep, OneNote…)", style = MaterialTheme.typography.labelMedium)
                 }
             } else {
                 LazyRow(

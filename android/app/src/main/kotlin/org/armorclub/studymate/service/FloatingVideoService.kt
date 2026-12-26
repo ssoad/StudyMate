@@ -177,7 +177,7 @@ class FloatingVideoService : Service() {
         }
 
         val titleView = TextView(this).apply {
-            text = lessonTitle.ifBlank { "StudyMate Player" }
+            text = lessonTitle.ifBlank { "NiyogNest Player" }
             setTextColor(Color.WHITE)
             textSize = 11f
             maxLines = 1
@@ -287,7 +287,7 @@ class FloatingVideoService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "StudyMate Floating Player",
+                "NiyogNest Floating Player",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Shows active playback while floating over other apps"
@@ -312,7 +312,7 @@ class FloatingVideoService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Playing: $title")
-            .setContentText("Tap to return to StudyMate")
+            .setContentText("Tap to return to NiyogNest")
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentIntent(pendingIntent)
             .setOngoing(true)

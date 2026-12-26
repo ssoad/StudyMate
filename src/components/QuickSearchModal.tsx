@@ -17,21 +17,9 @@ import {
 } from 'lucide-react';
 import { useAppModalStore } from '../store/appModalStore';
 import { prepService } from '../lib/prepService';
+import { useCanSeeVideoCourses } from '../lib/access';
+import { usePrepCatalogStore } from '../store/prepCatalogStore';
 import type { PrepGlobalSearchResults } from '../types/prep';
-
-const QUICK_ROUTES = [
-  { title: 'Prep Library (397 Lessons)', subtitle: '20 subjects · Bilingual EN/BN', path: '/library', icon: <BookOpen size={16} /> },
-  { title: 'AD (ICT) Crash Course', subtitle: '54 targeted lessons', path: '/library?course=bb-ad-ict', icon: <Sparkles size={16} /> },
-  { title: 'Practice Hub & MCQ Bank', subtitle: '20,398 MCQs · Timed mocks · Written', path: '/exams', icon: <GraduationCap size={16} /> },
-  { title: 'Past Exam Papers', subtitle: '358 organization papers', path: '/exams?tab=past', icon: <FileText size={16} /> },
-  { title: 'Daily News Digests', subtitle: '28 curated PDF issues', path: '/resources?tab=digests', icon: <FileText size={16} /> },
-  { title: 'Job Circulars', subtitle: '95 active & archive circulars', path: '/resources?tab=circulars', icon: <Briefcase size={16} /> },
-  { title: 'Viva Flashcards', subtitle: '250 bilingual interview cards', path: '/resources?tab=viva', icon: <Award size={16} /> },
-  { title: 'Video Courses', subtitle: 'Structured course playlists', path: '/courses', icon: <PlayCircle size={16} /> },
-  { title: 'Study Plans', subtitle: '21 official roadmaps & personal plans', path: '/study-plan', icon: <LayoutDashboard size={16} /> },
-  { title: 'Leaderboard & Ranks', subtitle: 'Student points & streaks', path: '/leaderboard', icon: <Trophy size={16} /> },
-  { title: 'Discussion Forum', subtitle: 'Q&A community board', path: '/discussion', icon: <MessageSquare size={16} /> },
-];
 
 interface QuickSearchModalProps {
   isOpen?: boolean;
@@ -40,6 +28,8 @@ interface QuickSearchModalProps {
 
 export function QuickSearchModal({ isOpen: isOpenProp, onClose: onCloseProp }: QuickSearchModalProps = {}) {
   const store = useAppModalStore();
+  const canSeeVideoCourses = useCanSeeVideoCourses();
+  const { courses, summary, loadCatalog } = usePrepCatalogStore();
   const isSearchOpen = isOpenProp ?? store.isSearchOpen;
   const closeSearch = onCloseProp ?? store.closeSearch;
   const navigate = useNavigate();
@@ -56,11 +46,12 @@ export function QuickSearchModal({ isOpen: isOpenProp, onClose: onCloseProp }: Q
 
   useEffect(() => {
     if (isSearchOpen) {
+      loadCatalog();
       setQuery('');
       setResults({ lessons: [], papers: [], circulars: [], viva: [] });
       setTimeout(() => inputRef.current?.focus(), 40);
     }
-  }, [isSearchOpen]);
+  }, [isSearchOpen, loadCatalog]);
 
   useEffect(() => {
     if (!isSearchOpen) return;
@@ -87,13 +78,77 @@ export function QuickSearchModal({ isOpen: isOpenProp, onClose: onCloseProp }: Q
     };
   }, [query, isSearchOpen]);
 
+  const courseMap = useMemo(() => new Map(courses.map((c) => [c.key, c])), [courses]);
+
+  const quickRoutes = useMemo(() => {
+    const libraryTracks = courses.length > 0
+      ? courses.map((c) => ({
+          title: c.title,
+          subtitle: c.is_crash
+            ? `${c.lesson_count} lessons · ${c.linked_question_count.toLocaleString()} linked Qs`
+            : `${c.lesson_count} lessons · ${c.subject_count} subjects`,
+          path: `/library?course=${encodeURIComponent(c.key)}`,
+          icon: c.is_crash ? <Sparkles size={16} /> : <BookOpen size={16} />,
+        }))
+      : [{ title: 'Prep Library', subtitle: 'Study contents & concept guides', path: '/library?course=learn', icon: <BookOpen size={16} /> }];
+
+    const mcqsLabel = summary?.mcqsTotal ? `${summary.mcqsTotal.toLocaleString()} MCQs · ` : '';
+    const papersLabel = summary?.pastPapersTotal ?? summary?.papersTotal;
+    const circularsLabel = summary?.circularsTotal ?? summary?.openCircularsCount;
+
+    return [
+      ...libraryTracks,
+      {
+        title: 'Practice Hub & MCQ Bank',
+        subtitle: `${mcqsLabel}Timed mocks · Written`,
+        path: '/exams',
+        icon: <GraduationCap size={16} />,
+      },
+      {
+        title: 'Past Exam Papers',
+        subtitle: papersLabel ? `${papersLabel.toLocaleString()} organization papers` : 'Organization papers',
+        path: '/exams?tab=past',
+        icon: <FileText size={16} />,
+      },
+      {
+        title: 'Daily News Digests',
+        subtitle: summary?.digestsTotal ? `${summary.digestsTotal} curated PDF issues` : 'Curated PDF issues',
+        path: '/resources?tab=digests',
+        icon: <FileText size={16} />,
+      },
+      {
+        title: 'Job Circulars',
+        subtitle: circularsLabel ? `${circularsLabel} active & archive circulars` : 'Active & archive circulars',
+        path: '/resources?tab=circulars',
+        icon: <Briefcase size={16} />,
+      },
+      {
+        title: 'Viva Flashcards',
+        subtitle: summary?.vivaTotal ? `${summary.vivaTotal} bilingual interview cards` : 'Bilingual interview cards',
+        path: '/resources?tab=viva',
+        icon: <Award size={16} />,
+      },
+      ...(canSeeVideoCourses
+        ? [{ title: 'Video Courses', subtitle: 'Structured course playlists', path: '/courses', icon: <PlayCircle size={16} /> }]
+        : []),
+      {
+        title: 'Study Plans',
+        subtitle: summary?.officialPlansCount ? `${summary.officialPlansCount} official roadmaps & personal plans` : 'Official roadmaps & personal plans',
+        path: '/study-plan',
+        icon: <LayoutDashboard size={16} />,
+      },
+      { title: 'Leaderboard & Ranks', subtitle: 'Student points & streaks', path: '/leaderboard', icon: <Trophy size={16} /> },
+      { title: 'Discussion Forum', subtitle: 'Q&A community board', path: '/discussion', icon: <MessageSquare size={16} /> },
+    ];
+  }, [courses, summary, canSeeVideoCourses]);
+
   const filteredRoutes = useMemo(() => {
     const t = query.trim().toLowerCase();
-    if (!t) return QUICK_ROUTES;
-    return QUICK_ROUTES.filter(
+    if (!t) return quickRoutes;
+    return quickRoutes.filter(
       (r) => r.title.toLowerCase().includes(t) || r.subtitle.toLowerCase().includes(t)
     );
-  }, [query]);
+  }, [query, quickRoutes]);
 
   if (!isSearchOpen) return null;
 
@@ -121,7 +176,7 @@ export function QuickSearchModal({ isOpen: isOpenProp, onClose: onCloseProp }: Q
             onKeyDown={(e) => {
               if (e.key === 'Escape') closeSearch();
             }}
-            placeholder="Search 451 lessons, 397 papers, 95 job circulars, 250 viva cards, or pages..."
+            placeholder="Search lessons, exam papers, job circulars, viva cards, or pages..."
             className="flex-1 bg-transparent text-sm sm:text-base text-[var(--text)] focus:outline-none"
           />
           <button
@@ -182,7 +237,7 @@ export function QuickSearchModal({ isOpen: isOpenProp, onClose: onCloseProp }: Q
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-[var(--text)] truncate">{l.title_en}</div>
                       <div className="text-[11px] text-[var(--text-muted)] truncate">
-                        {l.course_key === 'bb-ad-ict' ? 'AD (ICT) Crash Course' : 'Study Library'} · {l.minutes}m
+                        {courseMap.get(l.course_key)?.title || 'Study Library'} · {l.minutes}m
                       </div>
                     </div>
                   </div>

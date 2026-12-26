@@ -10,7 +10,8 @@ import {
   BookOpen, 
   Clock, 
   FileText,
-  Loader2
+  Loader2,
+  UserPlus
 } from 'lucide-react';
 import { YoutubeIcon } from '../../components/YoutubeIcon';
 import { Card } from '../../components/Card';
@@ -198,6 +199,15 @@ export function AdminCourses() {
 
                       <td className="py-4 px-6 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/enrollments?assignCourse=${encodeURIComponent(course.id)}`)}
+                            className="p-2 text-[var(--text-muted)] hover:text-emerald-500 hover:bg-emerald-500/10 rounded-lg transition-colors"
+                            title="Assign Users to This Course"
+                          >
+                            <UserPlus size={16} />
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => navigate(`/courses/${course.id}`)}

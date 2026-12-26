@@ -1,5 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.util.StoreRules
+
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -250,7 +252,9 @@ fun ResourcesScreen(
                 FilterPill("Jobs & Circulars", section == ResourceSection.Circulars, { section = ResourceSection.Circulars })
                 FilterPill("Daily Digests", section == ResourceSection.Digests, { section = ResourceSection.Digests })
                 FilterPill("Viva Prep", false, onOpenViva)
-                FilterPill("Course Files", section == ResourceSection.Files, { section = ResourceSection.Files })
+                if (approvedIds.isNotEmpty() || courses.isNotEmpty()) {
+                    FilterPill("Course Files", section == ResourceSection.Files, { section = ResourceSection.Files })
+                }
             }
         }
         if (prepRepository != null && section == ResourceSection.Digests) {
@@ -307,13 +311,14 @@ fun ResourcesScreen(
                             SmCard {
                                 Text("Most files are locked", style = MaterialTheme.typography.titleSmall, color = AppTheme.colors.textPrimary)
                                 Text(
-                                    "Enroll in ${lockedCourse.title} to read and download its notes.",
+                                    if (StoreRules.canSell) "Enroll in ${lockedCourse.title} to read and download its notes."
+                                    else "Members of ${lockedCourse.title} can read and download its notes.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = AppTheme.colors.textSecondary
                                 )
                                 Spacer(Modifier.size(Spacing.sm))
                                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                    PrimaryButton("Enroll", onClick = { onLockedTap(lockedCourse) })
+                                    if (StoreRules.canSell) PrimaryButton("Enroll", onClick = { onLockedTap(lockedCourse) })
                                     GhostButton("View course", onClick = { onCourseClick(lockedCourse.id) })
                                 }
                             }

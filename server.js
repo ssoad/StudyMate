@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { startCircularSync } from './circularSync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -480,6 +481,30 @@ const server = http.createServer(async (req, res) => {
   const clientIp = getClientIp(req);
 
   // 1. Health check
+  // Permanently delete the signed-in user's account and all their data (Google Play requirement).
+  // Every table that references profiles either cascades or clears its link.
+  if (pathname === '/api/account/delete' && req.method === 'POST') {
+    const user = getRequestUser(req);
+    if (!user) return sendJson(res, 401, { error: 'Please sign in again to delete your account.' });
+    const body = await readBodyJson(req);
+    if (body?.confirm !== 'DELETE') return sendJson(res, 400, { error: 'Type DELETE to confirm.' });
+    try {
+      const found = await queryPostgREST(`/profiles?id=eq.${encodeURIComponent(user.sub)}&select=id,email`);
+      const profile = Array.isArray(found.data) ? found.data[0] : null;
+      if (!profile) return sendJson(res, 200, { deleted: true });
+      if (isAdminEmail(profile.email)) {
+        return sendJson(res, 403, { error: 'Admin accounts can’t be deleted from the app.' });
+      }
+      const del = await queryPostgREST(`/profiles?id=eq.${encodeURIComponent(user.sub)}`, 'DELETE', null, { Prefer: 'return=minimal' });
+      if (del.status >= 300) throw new Error(`delete failed (${del.status})`);
+      console.log(`[account] deleted account ${user.sub}`);
+      return sendJson(res, 200, { deleted: true });
+    } catch (err) {
+      console.error('[account] delete failed:', err.message);
+      return sendJson(res, 500, { error: 'Couldn’t delete your account. Please try again.' });
+    }
+  }
+
   if (pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(
@@ -1045,6 +1070,12 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 400, { error: 'invalid_grant', error_description: 'Invalid refresh token' });
           return;
         }
+        // A deleted account can't renew its login.
+        const stillThere = await queryPostgREST(`/profiles?id=eq.${encodeURIComponent(payload.sub)}&select=id`);
+        if (stillThere.status === 200 && Array.isArray(stillThere.data) && stillThere.data.length === 0) {
+          sendJson(res, 400, { error: 'invalid_grant', error_description: 'This account no longer exists' });
+          return;
+        }
         const { isAdmin, token: newToken } = signUserToken(payload.sub, payload.email);
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1300,6 +1331,7 @@ server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
 server.listen(PORT, '0.0.0.0', () => {
+  startCircularSync({ query: queryPostgREST, storageDir: STORAGE_DIR });
   console.log(`🚀 StudyMate All-in-One Server running on http://0.0.0.0:${PORT}`);
   console.log(`📁 Local Storage Volume: ${STORAGE_DIR}`);
   console.log(`🔗 PostgREST Backend: ${POSTGREST_URL}`);

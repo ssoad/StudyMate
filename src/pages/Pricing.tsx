@@ -15,14 +15,8 @@ import { PricingCardsSection } from '../components/marketing/PricingCardsSection
 import { buttonClass } from '../components/Button';
 import { dataService, type Course } from '../lib/dataService';
 import { formatTaka, paymentService, type PaymentMethod } from '../lib/paymentAccounts';
-import {
-  DEFAULT_MARKETING_CONFIG,
-  DEFAULT_PRICING_PLANS,
-  pricingService,
-  type BillingCycle,
-  type PricingPlan,
-  type SiteMarketingConfig,
-} from '../lib/pricingService';
+import { DEFAULT_MARKETING_CONFIG, DEFAULT_PRICING_PLANS, pricingService, type BillingCycle, type PricingPlan, type SiteMarketingConfig } from '../lib/pricingService';
+import { useCanSeeVideoCourses } from '../lib/access';
 import { useAuthStore } from '../store/authStore';
 
 function renderMatrixCell(val: string | boolean | undefined) {
@@ -45,6 +39,7 @@ function renderMatrixCell(val: string | boolean | undefined) {
 
 export function Pricing() {
   const { user, role } = useAuthStore();
+  const canSeeVideoCourses = useCanSeeVideoCourses();
   const [plans, setPlans] = useState<PricingPlan[]>(DEFAULT_PRICING_PLANS);
   const [config, setConfig] = useState<SiteMarketingConfig>(DEFAULT_MARKETING_CONFIG);
   const [cycle, setCycle] = useState<BillingCycle>(DEFAULT_MARKETING_CONFIG.default_cycle);
@@ -57,7 +52,7 @@ export function Pricing() {
     Promise.all([
       pricingService.getPublicData(),
       paymentService.listAll(),
-      dataService.getCourses(),
+      canSeeVideoCourses ? dataService.getCourses() : Promise.resolve([]),
     ]).then(([pub, pay, courseList]) => {
       setPlans(pub.plans);
       setConfig(pub.config);
@@ -66,7 +61,7 @@ export function Pricing() {
       setCourses(courseList.slice(0, 6));
       setLoading(false);
     });
-  }, []);
+  }, [canSeeVideoCourses]);
 
   const activePlans = plans.filter((p) => p.is_active);
   const uniqueMethods = Array.from(new Map(methods.map((m) => [m.label, m])).values());
@@ -90,7 +85,7 @@ export function Pricing() {
           Simple plans built for serious exam prep.
         </h1>
         <p className="text-base sm:text-lg text-[var(--text-muted)]">
-          Start free with 21 roadmaps, or unlock all 20,398+ MCQs, past papers, weighted mocks and Viva flashcards. Video courses are sold separately.
+          Start free with 21 roadmaps, or unlock all 20,398+ MCQs, past papers, weighted mocks and Viva flashcards.
         </p>
       </header>
 
@@ -196,8 +191,8 @@ export function Pricing() {
         </section>
       )}
 
-      {/* Individual Video Courses Pricing */}
-      {courses.length > 0 && (
+      {/* Individual Video Courses Pricing (Assigned / Admin only) */}
+      {canSeeVideoCourses && courses.length > 0 && (
         <section className="space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>

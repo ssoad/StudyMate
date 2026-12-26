@@ -71,8 +71,15 @@ export function CourseOverview() {
     setLoading(true);
     const data = await dataService.getCourseById(cId);
     if (!data) {
-      addToast('Course not found.', 'error');
-      navigate('/courses');
+      addToast('Course not found or not assigned to your account.', 'error');
+      navigate('/', { replace: true });
+      return;
+    }
+
+    const userEnrollment = user ? await dataService.getCourseEnrollment(cId, user.id) : null;
+    if (role !== 'admin' && userEnrollment?.status !== 'approved') {
+      addToast('This video course is only available to assigned students.', 'error');
+      navigate('/', { replace: true });
       return;
     }
 
@@ -87,12 +94,7 @@ export function CourseOverview() {
       setExpandedSections(initialExpanded);
     }
 
-    // Check user enrollment
-    if (user) {
-      const userEnrollment = await dataService.getCourseEnrollment(cId, user.id);
-      setEnrollment(userEnrollment);
-    }
-
+    setEnrollment(userEnrollment);
     setLoading(false);
   };
 

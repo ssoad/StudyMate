@@ -57,14 +57,15 @@ import { supabase } from '../lib/supabase';
 import { dataService, type UserProfile } from '../lib/dataService';
 import { playNotificationChime } from '../lib/notificationSound';
 import { useToastStore } from '../store/toastStore';
-import { useAccessStore } from '../lib/access';
+import { useAccessStore, useCanSeeVideoCourses } from '../lib/access';
+import { usePrepCatalogStore } from '../store/prepCatalogStore';
 
 interface SidebarItem {
   name: string;
   path: string;
   icon: React.ReactNode;
   badge?: string;
-  badgeTone?: 'warning' | 'accent';
+  badgeTone?: 'warning' | 'accent' | 'muted';
 }
 
 interface SidebarGroup {
@@ -188,50 +189,66 @@ export function Navbar() {
   };
 
   const accessLevel = useAccessStore((st) => st.level);
+  const canSeeVideoCourses = useCanSeeVideoCourses();
+  const { courses, loadCatalog } = usePrepCatalogStore();
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
+  const dynamicLearnCourseItems: SidebarItem[] =
+    courses.length > 0
+      ? courses
+          .filter((c) => c.show_in_nav)
+          .map((c) => ({
+            name: c.title,
+            path: `/library?course=${encodeURIComponent(c.key)}`,
+            icon: c.icon_name === 'book' || !c.is_crash ? <BookOpen size={18} /> : <Flame size={18} />,
+            badge: c.is_crash && c.lesson_count > 0 ? String(c.lesson_count) : undefined,
+            badgeTone: 'muted' as const,
+          }))
+      : [{ name: 'Study Contents', path: '/library?course=learn', icon: <BookOpen size={18} /> }];
 
   const navGroups: SidebarGroup[] = user
     ? [
         {
           items: [
-            { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={19} /> },
+            { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={18} /> },
             accessLevel > 0
-              ? { name: 'My plan', path: '/profile', icon: <Crown size={19} />, badge: accessLevel === 2 ? 'ALL' : 'PRO', badgeTone: 'accent' }
-              : { name: 'Upgrade to Pro', path: '/pricing', icon: <Crown size={19} />, badge: 'NEW', badgeTone: 'warning' },
+              ? { name: 'My plan', path: '/profile', icon: <Crown size={18} />, badge: accessLevel === 2 ? 'ALL' : 'PRO', badgeTone: 'accent' }
+              : { name: 'Upgrade to Pro', path: '/pricing', icon: <Crown size={18} />, badge: 'PRO', badgeTone: 'muted' },
           ],
         },
         {
           label: 'LEARN',
           items: [
-            { name: 'Video Courses', path: '/courses', icon: <PlayCircle size={19} /> },
-            { name: 'Study Plan', path: '/study-plan', icon: <CalendarDays size={19} /> },
-            { name: 'Syllabus', path: '/library?tab=syllabus', icon: <ListChecks size={19} /> },
-            { name: 'Study Contents', path: '/library?course=learn', icon: <BookOpen size={19} /> },
-            { name: 'AD (ICT) Crash Course', path: '/library?course=bb-ad-ict', icon: <Flame size={19} />, badge: '54', badgeTone: 'warning' },
-            { name: 'News & Digests', path: '/resources?tab=digests', icon: <Newspaper size={19} /> },
+            ...(canSeeVideoCourses ? [{ name: 'Video Courses', path: '/courses', icon: <PlayCircle size={18} /> }] : []),
+            { name: 'Study Plan', path: '/study-plan', icon: <CalendarDays size={18} /> },
+            { name: 'Syllabus', path: '/library?tab=syllabus', icon: <ListChecks size={18} /> },
+            ...dynamicLearnCourseItems,
+            { name: 'News & Digests', path: '/resources?tab=digests', icon: <Newspaper size={18} /> },
           ],
         },
         {
           label: 'PRACTICE',
           items: [
-            { name: 'MCQ', path: '/exams?tab=bank', icon: <Target size={19} /> },
-            { name: 'Written', path: '/exams?tab=written', icon: <PenLine size={19} /> },
-            { name: 'Question Bank', path: '/exams?tab=past', icon: <Layers size={19} /> },
-            { name: 'Mock Test', path: '/exams?tab=models', icon: <Timer size={19} /> },
-            { name: 'Live Exams', path: '/exams?tab=live', icon: <Radio size={19} /> },
-            { name: 'My Mistakes', path: '/exams?tab=mistakes', icon: <AlertTriangle size={19} /> },
-            { name: 'Maths Speed Drill', path: '/exams?tab=speed', icon: <Zap size={19} /> },
-            { name: 'Viva Preparation', path: '/resources?tab=viva', icon: <Award size={19} /> },
+            { name: 'MCQ', path: '/exams?tab=bank', icon: <Target size={18} /> },
+            { name: 'Written', path: '/exams?tab=written', icon: <PenLine size={18} /> },
+            { name: 'Question Bank', path: '/exams?tab=past', icon: <Layers size={18} /> },
+            { name: 'Mock Test', path: '/exams?tab=models', icon: <Timer size={18} /> },
+            { name: 'Live Exams', path: '/exams?tab=live', icon: <Radio size={18} /> },
+            { name: 'My Mistakes', path: '/exams?tab=mistakes', icon: <AlertTriangle size={18} /> },
+            { name: 'Maths Speed Drill', path: '/exams?tab=speed', icon: <Zap size={18} /> },
+            { name: 'Viva Preparation', path: '/resources?tab=viva', icon: <Award size={18} /> },
           ],
         },
         {
           label: 'COMMUNITY',
           items: [
-            { name: 'Forum', path: '/discussion', icon: <MessageSquare size={19} /> },
-            { name: 'Jobs & Circulars', path: '/resources?tab=circulars', icon: <Briefcase size={19} /> },
-            { name: 'Community Files', path: '/resources?tab=community', icon: <FolderOpen size={19} /> },
-            { name: 'Leaderboard', path: '/leaderboard', icon: <Trophy size={19} /> },
-            { name: 'Features', path: '/features', icon: <Sparkles size={19} /> },
-            { name: 'FAQ', path: '/faq', icon: <HelpCircle size={19} /> },
+            { name: 'Forum', path: '/discussion', icon: <MessageSquare size={18} /> },
+            { name: 'Jobs & Circulars', path: '/resources?tab=circulars', icon: <Briefcase size={18} /> },
+            { name: 'Community Files', path: '/resources?tab=community', icon: <FolderOpen size={18} /> },
+            { name: 'Leaderboard', path: '/leaderboard', icon: <Trophy size={18} /> },
           ],
         },
       ]
@@ -240,7 +257,6 @@ export function Navbar() {
           items: [
             { name: 'Home', path: '/landing', icon: <Globe size={19} /> },
             { name: 'Features', path: '/features', icon: <Sparkles size={19} /> },
-            { name: 'Video Courses', path: '/courses', icon: <PlayCircle size={19} /> },
             { name: 'Study Plans', path: '/study-plan', icon: <CalendarDays size={19} /> },
             { name: 'Pricing', path: '/pricing', icon: <Tag size={19} /> },
             { name: 'FAQ', path: '/faq', icon: <HelpCircle size={19} /> },
@@ -258,7 +274,7 @@ export function Navbar() {
       ]
     : [
         { name: 'Home', path: '/', icon: <LayoutDashboard size={22} /> },
-        { name: 'Courses', path: '/courses', icon: <PlayCircle size={22} /> },
+        { name: 'Features', path: '/features', icon: <Sparkles size={22} /> },
         { name: 'Plans', path: '/study-plan', icon: <CalendarDays size={22} /> },
         { name: 'Sign in', path: '/login', icon: <LogIn size={22} /> },
       ];
@@ -354,7 +370,15 @@ export function Navbar() {
                     <span className="shrink-0">{item.icon}</span>
                     <span className="nav-text flex-1 truncate">{item.name}</span>
                     {item.badge && !isCollapsed && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums ${
+                          item.badgeTone === 'accent'
+                            ? 'bg-[var(--primary)]/15 text-[var(--primary)]'
+                            : item.badgeTone === 'warning'
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                            : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'
+                        }`}
+                      >
                         {item.badge}
                       </span>
                     )}
@@ -588,11 +612,21 @@ export function Navbar() {
                 <>
                   <p className="menu-group-title">Learn</p>
                   <div className="menu-group">
-                    <MenuRow to="/courses" onNavigate={() => setMobileMenuOpen(false)} icon={<PlayCircle size={18} />} title="Video Courses" />
+                    {canSeeVideoCourses && (
+                      <MenuRow to="/courses" onNavigate={() => setMobileMenuOpen(false)} icon={<PlayCircle size={18} />} title="Video Courses" />
+                    )}
                     <MenuRow to="/study-plan" onNavigate={() => setMobileMenuOpen(false)} icon={<CalendarDays size={18} />} title="Study Plan" />
                     <MenuRow to="/library?tab=syllabus" onNavigate={() => setMobileMenuOpen(false)} icon={<ListChecks size={18} />} title="Syllabus" />
-                    <MenuRow to="/library?course=learn" onNavigate={() => setMobileMenuOpen(false)} icon={<BookOpen size={18} />} title="Study Contents" />
-                    <MenuRow to="/library?course=bb-ad-ict" onNavigate={() => setMobileMenuOpen(false)} icon={<Flame size={18} />} title="AD (ICT) Crash Course" value="54 lessons" />
+                    {dynamicLearnCourseItems.map((courseItem) => (
+                      <MenuRow
+                        key={courseItem.path}
+                        to={courseItem.path}
+                        onNavigate={() => setMobileMenuOpen(false)}
+                        icon={courseItem.icon}
+                        title={courseItem.name}
+                        value={courseItem.badge ? `${courseItem.badge} lessons` : undefined}
+                      />
+                    ))}
                     <MenuRow to="/resources?tab=digests" onNavigate={() => setMobileMenuOpen(false)} icon={<Newspaper size={18} />} title="News & Digests" />
                   </div>
 

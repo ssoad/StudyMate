@@ -156,7 +156,7 @@ export function Resources() {
   });
 
   return (
-    <div className="flex flex-col gap-6 sm:gap-8 animate-fade-in pb-12 max-w-7xl mx-auto">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-fade-in pb-12 w-full">
       {/* HEADER BANNER */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 sm:p-7 rounded-3xl border border-[var(--border)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--surface-hover)] shadow-sm">
         <div className="space-y-1">
@@ -168,7 +168,7 @@ export function Resources() {
             Digests, Job Circulars, Viva & Files
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-2xl">
-            Read daily ARBS news digests, inspect 95 active & archived job circulars, drill 250 bilingual viva cards, or browse community handbooks.
+            Read daily news digests, track active & archived job circulars, drill bilingual viva flashcards, and browse community handbooks.
           </p>
         </div>
 

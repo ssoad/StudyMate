@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Button } from '../Button';
+import { usePrepCatalogStore } from '../../store/prepCatalogStore';
 import {
   extractPlanLane,
   sectionColorClass,
@@ -65,6 +66,7 @@ export function PlanCatalogView({
   onBackToActive,
 }: PlanCatalogViewProps) {
   const navigate = useNavigate();
+  const prepSummary = usePrepCatalogStore((s) => s.summary);
   const [query, setQuery] = useState('');
   const [laneFilter, setLaneFilter] = useState('All');
   const [code, setCode] = useState('');
@@ -202,8 +204,8 @@ export function PlanCatalogView({
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-2xl">
               {featuredOverall.metadata?.total_days || featuredOverall.day_count}-day structured master track covering{' '}
-              <strong className="text-[var(--text-main)]">{featuredOverall.metadata?.totals?.lessons || 451} lessons</strong>,{' '}
-              <strong className="text-[var(--text-main)]">{(featuredOverall.metadata?.totals?.mcq || 20398).toLocaleString()} MCQs</strong>, question papers & written models.
+              <strong className="text-[var(--text-main)]">{(featuredOverall.metadata?.totals?.lessons || prepSummary?.lessonsTotal || 0).toLocaleString()} lessons</strong>,{' '}
+              <strong className="text-[var(--text-main)]">{(featuredOverall.metadata?.totals?.mcq || prepSummary?.mcqsTotal || 0).toLocaleString()} MCQs</strong>, question papers & written models.
             </p>
           </div>
           <div className="flex items-center gap-2.5 shrink-0">

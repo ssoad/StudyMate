@@ -17,11 +17,12 @@ import {
   X,
   DollarSign,
   Users,
-  Share2
+  Share2,
+  UserPlus
 } from 'lucide-react';
 import { Card, CardBody } from '../../components/Card';
 import { Button } from '../../components/Button';
-import { dataService, type CourseEnrollment } from '../../lib/dataService';
+import { dataService, type Course, type CourseEnrollment, type UserProfile } from '../../lib/dataService';
 import { useAuthStore } from '../../store/authStore';
 import { useToastStore } from '../../store/toastStore';
 import { playNotificationChime } from '../../lib/notificationSound';
@@ -78,6 +79,43 @@ export function AdminEnrollments() {
   const [rejectingEnrollment, setRejectingEnrollment] = useState<CourseEnrollment | null>(null);
   const [rejectReason, setRejectReason] = useState('Transaction ID not found in statement.');
   const [processingId, setProcessingId] = useState<string | null>(null);
+
+  // Direct Admin Assign Student -> Course Modal
+  const [showAssignModal, setShowAssignModal] = useState(() => Boolean(searchParams.get('assignCourse')));
+  const [assignUsers, setAssignUsers] = useState<UserProfile[]>([]);
+  const [assignCourses, setAssignCourses] = useState<Course[]>([]);
+  const [assignUserQuery, setAssignUserQuery] = useState('');
+  const [assignUserId, setAssignUserId] = useState<string | null>(null);
+  const [assignCourseId, setAssignCourseId] = useState<string>(() => searchParams.get('assignCourse') || '');
+  const [assignNote, setAssignNote] = useState('');
+  const [assignBusy, setAssignBusy] = useState(false);
+
+  useEffect(() => {
+    if (!showAssignModal) return;
+    Promise.all([dataService.getAllUsers(), dataService.getCourses()]).then(([uRes, cList]) => {
+      setAssignUsers(((uRes.data as UserProfile[]) || []).slice());
+      setAssignCourses(cList);
+      if (!assignCourseId && cList.length > 0) setAssignCourseId(cList[0].id);
+    });
+  }, [showAssignModal]);
+
+  const handleAssignSubmit = async () => {
+    if (!assignUserId || !assignCourseId) return;
+    setAssignBusy(true);
+    const res = await dataService.assignCourseToUser(assignUserId, assignCourseId, user?.id, assignNote);
+    setAssignBusy(false);
+    if (res.error) {
+      addToast(res.error.message || 'Failed to assign course.', 'error');
+      return;
+    }
+    const targetUser = assignUsers.find((u) => u.id === assignUserId);
+    addToast(`Video course assigned to ${targetUser?.email || 'student'}!`, 'success');
+    setShowAssignModal(false);
+    setAssignUserId(null);
+    setAssignUserQuery('');
+    setAssignNote('');
+    await loadEnrollments(false);
+  };
 
   useEffect(() => {
     let prevPendingCount = -1;
@@ -230,6 +268,15 @@ export function AdminEnrollments() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setShowAssignModal(true)}
+            icon={<UserPlus size={14} />}
+          >
+            Assign Student
+          </Button>
+
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>Real-Time Sync (6s)</span>
@@ -702,13 +749,17 @@ export function AdminEnrollments() {
                             variant="secondary"
                             onClick={() => {
                               setRejectingEnrollment(item);
-                              setRejectReason('Transaction ID not found in statement.');
+                              setRejectReason(
+                                item.status === 'approved'
+                                  ? 'Course access revoked by admin.'
+                                  : 'Transaction ID not found in statement.'
+                              );
                             }}
                             disabled={isProcessing}
                             className="text-red-500 hover:bg-red-500/10 border-red-500/20 text-xs h-7 px-2.5"
                             icon={<XCircle size={13} />}
                           >
-                            Reject
+                            {item.status === 'approved' ? 'Revoke' : 'Reject'}
                           </Button>
                         )}
                       </div>
@@ -827,7 +878,129 @@ export function AdminEnrollments() {
                 disabled={processingId === rejectingEnrollment.id}
                 icon={processingId === rejectingEnrollment.id ? <Loader2 size={14} className="animate-spin" /> : undefined}
               >
-                Confirm Reject
+                {rejectingEnrollment.status === 'approved' ? 'Confirm Revoke' : 'Confirm Reject'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ASSIGN USER TO COURSE MODAL */}
+      {showAssignModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+          onClick={() => setShowAssignModal(false)}
+        >
+          <div
+            className="relative max-w-lg w-full bg-[var(--surface)] border border-[var(--border)] rounded-3xl overflow-hidden shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+                  <UserPlus size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[var(--text-main)]">Assign Student to Video Course</h3>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Only assigned users and admins can see Video Courses menu &amp; content.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAssignModal(false)}
+                className="p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Student</label>
+              {assignUserId ? (
+                (() => {
+                  const chosen = assignUsers.find((u) => u.id === assignUserId);
+                  return (
+                    <div className="flex items-center justify-between rounded-xl border border-[var(--border)] p-3 text-sm">
+                      <div>
+                        <p className="font-semibold text-[var(--text-main)]">{chosen?.full_name || chosen?.email}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{chosen?.email}</p>
+                      </div>
+                      <Button size="sm" variant="ghost" onClick={() => setAssignUserId(null)}>
+                        Change
+                      </Button>
+                    </div>
+                  );
+                })()
+              ) : (
+                <>
+                  <input
+                    className="input"
+                    placeholder="Search student email or name..."
+                    value={assignUserQuery}
+                    onChange={(e) => setAssignUserQuery(e.target.value)}
+                    autoFocus
+                  />
+                  {assignUserQuery.trim().length > 0 && (
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-[var(--border)] divide-y divide-[var(--border)]">
+                      {assignUsers
+                        .filter((u) => `${u.email} ${u.full_name ?? ''}`.toLowerCase().includes(assignUserQuery.trim().toLowerCase()))
+                        .slice(0, 8)
+                        .map((u) => (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => setAssignUserId(u.id)}
+                            className="w-full px-3 py-2 text-left hover:bg-[var(--surface-hover)] text-sm"
+                          >
+                            <span className="font-medium block truncate text-[var(--text-main)]">{u.full_name || u.email}</span>
+                            <span className="text-xs text-[var(--text-muted)] block truncate">{u.email}</span>
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Video Course</label>
+              <select
+                className="input"
+                value={assignCourseId}
+                onChange={(e) => setAssignCourseId(e.target.value)}
+              >
+                {assignCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Note (optional)</label>
+              <input
+                className="input"
+                placeholder="e.g., Cohort batch assignment"
+                value={assignNote}
+                onChange={(e) => setAssignNote(e.target.value)}
+              />
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setShowAssignModal(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleAssignSubmit}
+                disabled={assignBusy || !assignUserId || !assignCourseId}
+                icon={assignBusy ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
+              >
+                Assign Course Access
               </Button>
             </div>
           </div>

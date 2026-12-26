@@ -1,5 +1,7 @@
 package org.armorclub.studymate.ui.components
 
+import org.armorclub.studymate.util.StoreRules
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import org.armorclub.studymate.data.model.PaymentMethodRow
@@ -72,6 +74,10 @@ fun EnrollmentDialog(
     onDismiss: () -> Unit,
     onSuccess: (CourseEnrollment) -> Unit
 ) {
+    if (!StoreRules.canSell && course.isPaidCourse) {
+        MembersOnlyDialog(onDismiss)
+        return
+    }
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -362,5 +368,20 @@ private fun DialogField(
             unfocusedContainerColor = Color.Transparent
         ),
         modifier = Modifier.fillMaxWidth()
+    )
+}
+
+
+/** Play build: paid content can't be bought in the app, so just explain it's for members. */
+@Composable
+fun MembersOnlyDialog(onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AppTheme.colors.surfaceElevated,
+        title = { Text(StoreRules.MEMBERS_ONLY_TITLE, color = AppTheme.colors.textPrimary) },
+        text = { Text(StoreRules.MEMBERS_ONLY_BODY, color = AppTheme.colors.textSecondary) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("OK", color = AppTheme.colors.primary) }
+        }
     )
 }

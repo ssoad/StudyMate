@@ -417,7 +417,7 @@ export function StudyPlanDayWorkspace() {
 
   if (plan === undefined) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4">
+      <div className="w-full space-y-4">
         <div className="h-32 animate-pulse rounded-3xl bg-[var(--surface-hover)]" />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-4 h-80 animate-pulse rounded-2xl bg-[var(--surface-hover)]" />
@@ -487,7 +487,7 @@ export function StudyPlanDayWorkspace() {
   const activeCorrect = activeMcqList.filter((m) => mcqAttempts[m.id]?.is_correct === true).length;
 
   return (
-    <div className="mx-auto max-w-6xl min-w-0 space-y-5 pb-16">
+    <div className="w-full min-w-0 space-y-5 pb-16">
       {/* ================================================================
           COMPACT TOP DAY HEADER BAR
       ================================================================ */}

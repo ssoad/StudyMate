@@ -19,21 +19,22 @@ import {
   Zap,
 } from 'lucide-react';
 import { prepService } from '../../lib/prepService';
+import { useCanSeeVideoCourses } from '../../lib/access';
+import { usePrepCatalogStore } from '../../store/prepCatalogStore';
 import type { PrepDashboardSummary, PrepExamPaperSummary } from '../../types/prep';
 
 export function usePrepDashboardSummary() {
-  const [summary, setSummary] = useState<PrepDashboardSummary | null>(null);
+  const { summary: catalogSummary, loadCatalog } = usePrepCatalogStore();
   const [liveExams, setLiveExams] = useState<PrepExamPaperSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      prepService.getDashboardSummary(),
+      loadCatalog(),
       prepService.getExamPapers({ sourceKind: 'live_mock', pageSize: 3 }).catch(() => ({ items: [] as PrepExamPaperSummary[], total: 0 })),
-    ]).then(([data, mocks]) => {
+    ]).then(([, mocks]) => {
       if (!cancelled) {
-        setSummary(data);
         setLiveExams(mocks.items || []);
         setLoading(false);
       }
@@ -41,37 +42,47 @@ export function usePrepDashboardSummary() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadCatalog]);
 
-  return { summary, liveExams, loading };
+  return { summary: catalogSummary, liveExams, loading };
 }
 
 export function PrepCommandLaunchpad({ summary }: { summary: PrepDashboardSummary | null }) {
   const s = summary;
+  const canSeeVideoCourses = useCanSeeVideoCourses();
+  const courses = usePrepCatalogStore((st) => st.courses);
+
+  const resolvedCourses = courses.length > 0 ? courses : s?.courses || [];
+  const primaryLearn = resolvedCourses.find((c) => !c.is_crash);
+  const crashCourses = resolvedCourses.filter((c) => c.is_crash);
 
   const cards = [
     {
       title: 'MCQ Practice',
       desc: 'Past-exam & topical questions by subject',
-      meta: `${(s?.mcqsTotal || 20398).toLocaleString()} MCQs`,
+      meta: s?.mcqsTotal ? `${s.mcqsTotal.toLocaleString()} MCQs` : 'MCQ Bank',
       cta: s && s.mcqSolved > 0 ? 'Continue' : 'Start',
       to: '/exams?tab=bank',
       icon: <Target size={18} />,
       tint: 'bg-indigo-500/12 text-indigo-500',
     },
     {
-      title: 'Study Contents',
+      title: primaryLearn?.title || 'Study Contents',
       desc: 'Bilingual EN & বাংলা lessons across subjects',
-      meta: `${s?.lessonsTotal || 451} lessons`,
+      meta: primaryLearn?.lesson_count
+        ? `${primaryLearn.lesson_count} lessons`
+        : s?.lessonsTotal
+        ? `${s.lessonsTotal} lessons`
+        : 'Library',
       cta: s && s.lessonsRead > 0 ? 'Resume' : 'Start',
-      to: '/library?course=learn',
+      to: `/library?course=${encodeURIComponent(primaryLearn?.key || 'learn')}`,
       icon: <BookOpen size={18} />,
       tint: 'bg-sky-500/12 text-sky-500',
     },
     {
       title: 'Written Practice',
       desc: 'Past written questions with model guides',
-      meta: `${(s?.writtenTotal || 7283).toLocaleString()} Qs`,
+      meta: s?.writtenTotal ? `${s.writtenTotal.toLocaleString()} Qs` : 'Written Bank',
       cta: 'Start',
       to: '/exams?tab=written',
       icon: <PenLine size={18} />,
@@ -89,7 +100,7 @@ export function PrepCommandLaunchpad({ summary }: { summary: PrepDashboardSummar
     {
       title: 'Question Bank',
       desc: 'Every past paper by organization & year',
-      meta: `${s?.papersTotal || 397} papers`,
+      meta: s?.papersTotal ? `${s.papersTotal} papers` : 'Past Papers',
       cta: 'Browse papers',
       to: '/exams?tab=past',
       icon: <Layers size={18} />,
@@ -98,39 +109,43 @@ export function PrepCommandLaunchpad({ summary }: { summary: PrepDashboardSummar
     {
       title: 'Viva Preparation',
       desc: 'Board Q&As, examiner tips & mock viva',
-      meta: `${s?.vivaMastered || 0}/${s?.vivaTotal || 250} mastered`,
+      meta: s?.vivaTotal ? `${s?.vivaMastered || 0}/${s.vivaTotal} mastered` : 'Mock Viva',
       cta: 'Start',
       to: '/resources?tab=viva',
       icon: <Award size={18} />,
       tint: 'bg-teal-500/12 text-teal-500',
     },
-    {
-      title: 'AD (ICT) Crash Course',
-      desc: 'High-yield rapid revision with linked MCQs',
-      meta: '54 crash lessons',
+    ...crashCourses.map((course) => ({
+      title: course.title,
+      desc: course.description || 'High-yield rapid revision with linked Qs',
+      meta: `${course.lesson_count} crash lessons`,
       cta: 'Open crash course',
-      to: '/library?course=bb-ad-ict',
+      to: `/library?course=${encodeURIComponent(course.key)}`,
       icon: <Flame size={18} />,
       tint: 'bg-orange-500/12 text-orange-500',
-    },
+    })),
     {
       title: 'Study Plan & Syllabus',
       desc: 'Post-wise daily roadmaps & frequency guide',
-      meta: `${s?.officialPlansCount || 22} roadmaps`,
+      meta: s?.officialPlansCount ? `${s.officialPlansCount} roadmaps` : 'Roadmaps',
       cta: 'Open plan',
       to: '/study-plan',
       icon: <CalendarDays size={18} />,
       tint: 'bg-cyan-500/12 text-cyan-500',
     },
-    {
-      title: 'Video Courses & PiP',
-      desc: 'Full video lectures, transcripts & AI notes',
-      meta: 'Watch & revise',
-      cta: 'Browse courses',
-      to: '/courses',
-      icon: <PlayCircle size={18} />,
-      tint: 'bg-rose-500/12 text-rose-500',
-    },
+    ...(canSeeVideoCourses
+      ? [
+          {
+            title: 'Video Courses & PiP',
+            desc: 'Full video lectures, transcripts & AI notes',
+            meta: 'Watch & revise',
+            cta: 'Browse courses',
+            to: '/courses',
+            icon: <PlayCircle size={18} />,
+            tint: 'bg-rose-500/12 text-rose-500',
+          },
+        ]
+      : []),
   ];
 
   return (

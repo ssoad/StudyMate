@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import org.armorclub.studymate.data.model.PrepCourseSummary
 import org.armorclub.studymate.data.model.PrepLesson
 import org.armorclub.studymate.data.model.PrepLessonMeta
 import org.armorclub.studymate.data.model.PrepLinkedQuestion
@@ -93,11 +95,11 @@ import org.armorclub.studymate.ui.theme.AppTheme
 import org.armorclub.studymate.ui.theme.Radius
 import org.armorclub.studymate.ui.theme.Spacing
 
-private enum class LibraryTrack(val label: String) {
-    Learn("Study Contents"),
-    Crash("AD Crash"),
-    Syllabus("Syllabus")
-}
+private data class TrackTab(
+    val key: String,
+    val label: String,
+    val headerTitle: String
+)
 
 private enum class LessonDepth(val label: String) {
     InDepth("In-Depth"),
@@ -183,6 +185,9 @@ private val PREP_SUBJECT_TO_BANK_NAME = mapOf(
     "crash:hw" to "Computer Architecture"
 )
 
+private fun resolveBankSubjectName(subj: PrepSubject): String =
+    subj.bankName.takeIf { it.isNotBlank() } ?: PREP_SUBJECT_TO_BANK_NAME[subj.id] ?: subj.titleEn
+
 private fun resolvePrepSubjectIdForSyllabus(
     subjectName: String,
     chapterSubjectId: String,
@@ -235,15 +240,10 @@ fun PrepLibraryScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var track by remember(initialTrack) {
-        mutableStateOf(
-            when (initialTrack) {
-                "bb-ad-ict" -> LibraryTrack.Crash
-                "syllabus" -> LibraryTrack.Syllabus
-                else -> LibraryTrack.Learn
-            }
-        )
+    var activeTrackKey by remember(initialTrack) {
+        mutableStateOf(initialTrack.ifBlank { "learn" })
     }
+    val courseSummaries by prepRepository.courseSummaries.collectAsState()
     var subjects by remember { mutableStateOf<List<PrepSubject>>(emptyList()) }
     var lessonsMeta by remember { mutableStateOf<List<PrepLessonMeta>>(emptyList()) }
     var completedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -270,10 +270,12 @@ fun PrepLibraryScreen(
     val accessLevel = rememberAccessLevel()
     LaunchedEffect(accessLevel) {
         loading = true
+        val crsD = async { prepRepository.getCourseSummaries() }
         val subD = async { prepRepository.getSubjects() }
         val metaD = async { prepRepository.getLessonsMeta() }
         val doneD = async { prepRepository.getCompletedLessonIds() }
         val chapD = async { prepRepository.getSyllabusChapters() }
+        crsD.await()
         subjects = subD.await()
         lessonsMeta = metaD.await()
         completedIds = doneD.await()
@@ -629,7 +631,7 @@ fun PrepLibraryScreen(
                         Spacer(Modifier.height(10.dp))
                         ProgressTrack(progress = subjPct)
                         Spacer(Modifier.height(6.dp))
-                        val bankSubjectName = PREP_SUBJECT_TO_BANK_NAME[selSubj.id] ?: selSubj.titleEn
+                        val bankSubjectName = resolveBankSubjectName(selSubj)
                         val displayMcqs = if (selSubj.mcqCount > 0) selSubj.mcqCount
                         else chapters.filter { it.subjectName.equals(bankSubjectName, ignoreCase = true) }.sumOf { it.mcqCount }
                         val displayWritten = if (selSubj.writtenCount > 0) selSubj.writtenCount
@@ -727,7 +729,32 @@ fun PrepLibraryScreen(
     // -------------------------------------------------------
     // 3. Knowledge Library & Grouped Syllabus Blueprint
     // -------------------------------------------------------
-    val courseKey = if (track == LibraryTrack.Crash) "bb-ad-ict" else "learn"
+    val trackTabs = remember(courseSummaries, subjects) {
+        val list = if (courseSummaries.isNotEmpty()) {
+            courseSummaries.map { c ->
+                TrackTab(
+                    key = c.key,
+                    label = c.shortTitle.ifBlank { c.title },
+                    headerTitle = c.heroTitle.ifBlank { c.title }
+                )
+            }
+        } else {
+            val keys = (listOf("learn") + subjects.map { it.courseKey }).distinct()
+            keys.map { k ->
+                TrackTab(
+                    key = k,
+                    label = if (k == "learn") "Study Contents" else k,
+                    headerTitle = if (k == "learn") "Study Contents" else k
+                )
+            }
+        }
+        list + TrackTab(key = "syllabus", label = "Syllabus", headerTitle = "Syllabus Blueprint")
+    }
+    val selectedTrackTab = remember(trackTabs, activeTrackKey) {
+        trackTabs.firstOrNull { it.key == activeTrackKey } ?: trackTabs.first()
+    }
+    val isSyllabusTab = selectedTrackTab.key == "syllabus"
+    val courseKey = if (isSyllabusTab) "learn" else selectedTrackTab.key
     val allTrackSubjects = remember(subjects, courseKey) {
         subjects.filter { it.courseKey == courseKey }
     }
@@ -771,11 +798,7 @@ fun PrepLibraryScreen(
     val c = AppTheme.colors
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         ScreenHeader(
-            title = when (track) {
-                LibraryTrack.Syllabus -> "Syllabus Blueprint"
-                LibraryTrack.Crash -> "AD (ICT) Crash"
-                LibraryTrack.Learn -> "Study Contents"
-            },
+            title = selectedTrackTab.headerTitle,
             subtitle = "${lessonsMeta.size} bilingual lessons · ${chapters.size} chapters",
             leading = {
                 IconButton(onClick = onOpenDrawer) {
@@ -785,22 +808,22 @@ fun PrepLibraryScreen(
         )
 
         SegmentedChoice(
-            options = LibraryTrack.entries,
-            selected = track,
+            options = trackTabs,
+            selected = selectedTrackTab,
             label = { it.label },
-            onSelect = { track = it },
+            onSelect = { activeTrackKey = it.key },
             modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xxs)
         )
 
         PremiumBanner(
-            if (track == LibraryTrack.Syllabus) "mcq_bank" else "library",
+            if (isSyllabusTab) "mcq_bank" else "library",
             Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xxs)
         )
 
         SearchField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = if (track == LibraryTrack.Syllabus) "Search syllabus chapters" else "Search ${allTrackSubjects.size} modules or lessons",
+            placeholder = if (isSyllabusTab) "Search syllabus chapters" else "Search ${allTrackSubjects.size} modules or lessons",
             modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs)
         )
 
@@ -808,7 +831,7 @@ fun PrepLibraryScreen(
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = c.primary)
             }
-            track == LibraryTrack.Syllabus -> {
+            isSyllabusTab -> {
                 val subjNames = remember(chapters) { listOf("All") + chapters.map { it.subjectName }.distinct() }
                 val filteredChaps = remember(chapters, syllabusSubjectFilter, searchQuery) {
                     val t = searchQuery.trim().lowercase()
@@ -1096,7 +1119,7 @@ fun PrepLibraryScreen(
                             Spacer(Modifier.height(6.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("$doneCount / $total read", style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
-                                val bankName = PREP_SUBJECT_TO_BANK_NAME[subj.id] ?: subj.titleEn
+                                val bankName = resolveBankSubjectName(subj)
                                 val displayMcqs = if (subj.mcqCount > 0) subj.mcqCount
                                 else chapters.filter { it.subjectName.equals(bankName, ignoreCase = true) }.sumOf { it.mcqCount }
                                 val displayWritten = if (subj.writtenCount > 0) subj.writtenCount

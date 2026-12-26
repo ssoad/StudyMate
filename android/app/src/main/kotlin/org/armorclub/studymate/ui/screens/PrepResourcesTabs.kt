@@ -171,7 +171,7 @@ fun PrepCircularsSection(
         SearchField(
             value = search,
             onValueChange = { search = it },
-            placeholder = "Search job circulars...",
+            placeholder = "Search job circulars",
             modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs)
         )
         LazyRow(
@@ -181,7 +181,10 @@ fun PrepCircularsSection(
             item { FilterPill("All (${circulars.size})", stageFilter == "all", { stageFilter = "all" }) }
             item { FilterPill("Apply now ($openCount)", stageFilter == "open", { stageFilter = "open" }) }
             item { FilterPill("Archived (${circulars.size - openCount})", stageFilter == "closed", { stageFilter = "closed" }) }
-            items(sectors) { s -> FilterPill(s, sector == s, { sector = s }) }
+            items(sectors) { s ->
+                val label = if (s == "All") "All sectors" else s.replaceFirstChar { it.uppercase() }
+                FilterPill(label, sector == s, { sector = s })
+            }
         }
 
         if (loading) {
@@ -208,7 +211,7 @@ fun PrepCircularsSection(
                         }
                         Spacer(Modifier.height(6.dp))
                         val meta = listOfNotNull(
-                            item.vacancies.takeIf { it.isNotBlank() }?.let { "$it posts" },
+                            item.vacancies.takeIf { it.isNotBlank() }?.let { if (it.trim() == "1") "1 post" else "$it posts" },
                             item.deadlineAt?.take(10)?.let { "Deadline: $it" }
                         ).joinToString(" · ")
                         if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = c.textMuted)

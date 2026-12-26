@@ -62,6 +62,8 @@ import org.armorclub.studymate.ui.components.Badge
 import org.armorclub.studymate.ui.components.BadgeTone
 import org.armorclub.studymate.ui.components.EmptyState
 import org.armorclub.studymate.ui.components.FilterPill
+import androidx.compose.material.icons.outlined.Bolt
+import org.armorclub.studymate.ui.components.GhostButton
 import org.armorclub.studymate.ui.components.PrepMarkdownView
 import org.armorclub.studymate.ui.components.PrimaryButton
 import org.armorclub.studymate.ui.components.ScreenHeader
@@ -304,14 +306,18 @@ fun PracticeHubScreen(
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         ScreenHeader(
             title = "Practice Hub",
-            subtitle = "20,398 MCQs · 397 papers · Speed Drill",
+            subtitle = "Question bank, past papers and timed drills",
             leading = {
                 IconButton(onClick = onOpenDrawer) {
                     Icon(Icons.Outlined.Menu, "Menu", tint = c.textPrimary)
                 }
             },
             actions = {
-                FilterPill("15-Q Sprint", selected = true, onClick = { startCustomQuiz("All", 15) }, modifier = Modifier.padding(end = Spacing.xs))
+                GhostButton(
+                    text = "Quick 15",
+                    icon = Icons.Outlined.Bolt,
+                    onClick = { startCustomQuiz("All", 15) }
+                )
             }
         )
 

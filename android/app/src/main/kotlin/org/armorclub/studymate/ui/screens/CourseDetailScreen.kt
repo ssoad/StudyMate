@@ -1,5 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.util.StoreRules
+
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -162,18 +164,17 @@ fun CourseDetailScreen(
         }
 
         val c = course
-        if (isLoading || c == null) {
+        val isApproved = c != null && enrollmentRepository.isCourseApproved(courseId, currentUser, c.price)
+        if (isLoading || c == null || !isApproved) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (isLoading) {
                     CircularProgressIndicator(color = AppTheme.colors.primary, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                 } else {
-                    Text("This course couldn't be loaded.", color = AppTheme.colors.textSecondary)
+                    Text("This course is restricted to assigned students.", color = AppTheme.colors.textSecondary)
                 }
             }
             return@Column
         }
-
-        val isApproved = enrollmentRepository.isCourseApproved(courseId, currentUser, c.price)
         val enrollment = enrollments[courseId]
         val allLessons = remember(c) { c.sections.flatMap { it.lessons } }
         val completedCount = allLessons.count { courseProgress.isCompleted(it.id) }
@@ -280,6 +281,14 @@ fun CourseDetailScreen(
                                 )
                             }
                         }
+                        !StoreRules.canSell && (enrollment?.isPending == true || enrollment?.isRejected == true) -> {
+                            StatusNote(
+                                icon = Icons.Outlined.Schedule,
+                                tone = BadgeTone.Warning,
+                                title = "Membership not active yet",
+                                body = "This course opens as soon as your membership is confirmed."
+                            )
+                        }
                         enrollment?.isPending == true -> {
                             StatusNote(
                                 icon = Icons.Outlined.Schedule,
@@ -304,7 +313,11 @@ fun CourseDetailScreen(
                         }
                         else -> {
                             PrimaryButton(
-                                text = if (c.isPaidCourse) "Enroll · ৳" + "%,d".format(c.price?.toInt() ?: 0) else "Enroll for free",
+                                text = when {
+                                    !c.isPaidCourse -> "Enroll for free"
+                                    StoreRules.canSell -> "Enroll · ৳" + "%,d".format(c.price?.toInt() ?: 0)
+                                    else -> StoreRules.MEMBERS_ONLY_TITLE
+                                },
                                 onClick = { showEnrollmentDialog = true },
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -455,11 +468,16 @@ fun CourseDetailScreen(
             // FAQ
             item(key = "faq") {
                 SectionHeader("Questions")
-                val faqs = listOf(
+                val faqs = if (StoreRules.canSell) listOf(
                     "How does enrollment work?" to
                         "Send the course fee by bKash, Nagad, Rocket or bank transfer, then submit your sender number and transaction ID. An admin verifies the payment and unlocks the course.",
                     "How long does approval take?" to
                         "Payments are checked by hand, usually within an hour.",
+                    "Can I download the notes?" to
+                        "Yes. Once you're enrolled, every PDF and note in the curriculum can be opened in the app or downloaded."
+                ) else listOf(
+                    "Who can watch this course?" to
+                        "Free lessons are open to everyone. The full course is for members: sign in with your member account to open every lesson.",
                     "Can I download the notes?" to
                         "Yes. Once you're enrolled, every PDF and note in the curriculum can be opened in the app or downloaded."
                 )

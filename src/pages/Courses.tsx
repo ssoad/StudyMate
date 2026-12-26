@@ -17,6 +17,7 @@ import { Card, CardBody } from '../components/Card';
 import { Button } from '../components/Button';
 import { CourseModal } from '../components/CourseModal';
 import { dataService, getUniqueCourseResources, type Course, type UserCourseProgress } from '../lib/dataService';
+import { useCourseAccessStore } from '../lib/access';
 import { useAuthStore } from '../store/authStore';
 import { formatLevel } from '../lib/format';
 
@@ -24,6 +25,8 @@ export function Courses() {
   const navigate = useNavigate();
   const { user, role } = useAuthStore();
   const isAdmin = role === 'admin';
+  const courseAccessLoaded = useCourseAccessStore((s) => s.loaded);
+  const canSeeVideoCourses = useCourseAccessStore((s) => s.canSeeVideoCourses);
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,12 +37,21 @@ export function Courses() {
   const [userProgressMap, setUserProgressMap] = useState<Record<string, UserCourseProgress>>({});
 
   useEffect(() => {
+    if (courseAccessLoaded && !isAdmin && !canSeeVideoCourses) {
+      navigate('/', { replace: true });
+      return;
+    }
+    if (!courseAccessLoaded && !isAdmin) return;
     loadCourses();
-  }, []);
+  }, [courseAccessLoaded, isAdmin, canSeeVideoCourses]);
 
   const loadCourses = async () => {
     setLoading(true);
     const data = await dataService.getCourses();
+    if (!isAdmin && data.length === 0) {
+      navigate('/', { replace: true });
+      return;
+    }
     setCourses(data);
 
     // Load progress for user if logged in

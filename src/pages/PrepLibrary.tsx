@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   BarChart3,
   BookOpen,
   CheckCircle2,
@@ -13,25 +14,32 @@ import {
   Eye,
   FileQuestion,
   Flame,
-  Languages,
   Layers,
+  List,
   ListChecks,
+  Maximize2,
+  Minimize2,
   PenLine,
   Play,
   Search,
-  Sparkles,
+  X,
   Zap,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
+import { useSidebarStore } from '../store/sidebarStore';
+import { usePrepCatalogStore } from '../store/prepCatalogStore';
 import { prepService } from '../lib/prepService';
 import { Button, buttonClass } from '../components/Button';
 import {
   extractLessonHeadings,
+  renderInline,
   RichLessonContent,
   type LessonHeading,
 } from '../components/RichLessonContent';
 import type {
+  PrepCourseKey,
+  PrepCourseMeta,
   PrepLesson,
   PrepLessonMeta,
   PrepLinkedQuestion,
@@ -40,7 +48,7 @@ import type {
 } from '../types/prep';
 import { UpgradeBanner } from '../components/PremiumGate';
 
-type LibraryTab = 'learn' | 'bb-ad-ict' | 'syllabus';
+type LibraryTab = PrepCourseKey | 'syllabus';
 type ReaderMode = 'in-depth' | 'core' | 'revision' | 'questions';
 type ProseScale = 'sm' | 'md' | 'lg';
 type SyllabusView = 'grouped' | 'priority';
@@ -128,6 +136,20 @@ const PREP_SUBJECT_TO_BANK_NAME: Record<string, string> = {
   'crash:math': 'Mathematics',
   'crash:gk': 'General Knowledge',
   'crash:hw': 'Computer Architecture',
+  'petro:net': 'Networking',
+  'petro:prog': 'Programming',
+  'petro:os': 'Operating Systems',
+  'petro:algo': 'Algorithms',
+  'petro:db': 'Database',
+  'petro:dl': 'Digital Logic',
+  'petro:ds': 'Data Structures',
+  'petro:se': 'Software Engineering',
+  'petro:sec': 'Cyber Security',
+  'petro:cloud': 'Cloud & Emerging Tech',
+  'petro:arch': 'Computer Architecture',
+  'petro:web': 'Web Technology',
+  'petro:nontech': 'General Knowledge',
+  'petro:final': 'General ICT',
 };
 
 function resolvePrepSubjectIdForSyllabus(
@@ -144,7 +166,9 @@ function resolvePrepSubjectIdForSyllabus(
   return byTitle?.id ?? null;
 }
 
-function resolveBankSubjectName(subject: Pick<PrepSubject, 'id' | 'title_en'>): string {
+function resolveBankSubjectName(subject: Pick<PrepSubject, 'id' | 'title_en' | 'bank_name'>): string {
+  const fromDb = subject.bank_name?.trim();
+  if (fromDb) return fromDb;
   return PREP_SUBJECT_TO_BANK_NAME[subject.id] || subject.title_en;
 }
 
@@ -331,9 +355,7 @@ function LinkedQuestionsPanel({
                     </span>
                   )}
                 </div>
-                <div className="text-sm sm:text-[15px] font-medium text-[var(--text)] leading-relaxed">
-                  {item.q}
-                </div>
+                <RichLessonContent markdown={item.q} className="text-sm sm:text-[15px] font-medium text-[var(--text)]" />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {opts.map(([k, val]) => {
                     const keyUpper = k.toUpperCase();
@@ -358,7 +380,7 @@ function LinkedQuestionsPanel({
                         className={`w-full min-w-0 text-left rounded-xl border px-3.5 py-2.5 text-sm flex items-start gap-2.5 transition-colors ${cls}`}
                       >
                         <span className="font-bold shrink-0">{keyUpper}.</span>
-                        <span className="min-w-0 break-words">{val}</span>
+                        <span className="min-w-0 break-words">{renderInline(val)}</span>
                       </button>
                     );
                   })}
@@ -385,17 +407,18 @@ function LinkedQuestionsPanel({
 export function PrepLibrary() {
   const { user } = useAuthStore();
   const addToast = useToastStore((s) => s.addToast);
+  const { isReadingFocus, toggleReadingFocus, setReadingFocus } = useSidebarStore();
+  const { courses: catalogCourses, loadCatalog } = usePrepCatalogStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const lessonDrawerRef = useRef<HTMLDialogElement | null>(null);
 
   const initialCourse =
     location.pathname === '/syllabus'
       ? 'syllabus'
-      : (searchParams.get('course') as LibraryTab) || (searchParams.get('tab') as LibraryTab) || 'learn';
-  const [activeTab, setActiveTab] = useState<LibraryTab>(
-    initialCourse === 'bb-ad-ict' || initialCourse === 'syllabus' ? initialCourse : 'learn'
-  );
+      : searchParams.get('course') || searchParams.get('tab') || 'learn';
+  const [activeTab, setActiveTab] = useState<LibraryTab>(initialCourse || 'learn');
   const [subjects, setSubjects] = useState<PrepSubject[]>([]);
   const [lessonsMeta, setLessonsMeta] = useState<PrepLessonMeta[]>([]);
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
@@ -419,12 +442,13 @@ export function PrepLibrary() {
   const [syllabusView, setSyllabusView] = useState<SyllabusView>('grouped');
   const [expandedSyllabusSubjects, setExpandedSyllabusSubjects] = useState<Record<string, boolean>>({});
 
-  // Load initial library structure + completion state
+  // Load initial library catalog, structure, and completion state
   useEffect(() => {
     let cancelled = false;
     async function loadBase() {
       setLoading(true);
       try {
+        await loadCatalog();
         const [subjList, metaList, doneSet, syllabusList] = await Promise.all([
           prepService.getSubjects(),
           prepService.getLessonsMeta(),
@@ -444,7 +468,7 @@ export function PrepLibrary() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, loadCatalog]);
 
   // Keep URL query synchronized cleanly (including clearing lesson/subject on sidebar route clicks)
   useEffect(() => {
@@ -452,8 +476,10 @@ export function PrepLibrary() {
     const paramSubject = searchParams.get('subject') || '';
     const paramCourse =
       location.pathname === '/syllabus' ? 'syllabus' : searchParams.get('course') || searchParams.get('tab');
-    if (paramCourse === 'learn' || paramCourse === 'bb-ad-ict' || paramCourse === 'syllabus') {
+    if (paramCourse) {
       setActiveTab(paramCourse);
+    } else if (location.pathname === '/library' && !paramLesson && !paramSubject) {
+      setActiveTab('learn');
     }
     if (paramSubject !== selectedSubjectId) {
       setSelectedSubjectId(paramSubject);
@@ -462,6 +488,40 @@ export function PrepLibrary() {
       setSelectedLessonId(paramLesson);
     }
   }, [searchParams, location.pathname]);
+
+  // Automatically restore navigation bar when exiting reader view or unmounting
+  useEffect(() => {
+    if (!selectedLessonId && isReadingFocus) {
+      setReadingFocus(false);
+    }
+  }, [selectedLessonId, isReadingFocus, setReadingFocus]);
+
+  useEffect(() => {
+    return () => {
+      setReadingFocus(false);
+    };
+  }, [setReadingFocus]);
+
+  // Reader keyboard shortcuts: F toggles Focus Reading Mode; Esc exits Focus Mode
+  useEffect(() => {
+    if (!selectedLessonId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleReadingFocus();
+      } else if (e.key === 'Escape' && isReadingFocus && !lessonDrawerRef.current?.open) {
+        setReadingFocus(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedLessonId, isReadingFocus, toggleReadingFocus, setReadingFocus]);
 
   // Load full lesson payload on demand
   useEffect(() => {
@@ -477,7 +537,7 @@ export function PrepLibrary() {
       setLessonLoading(false);
       if (lesson) {
         setSelectedSubjectId(lesson.subject_id);
-        if (lesson.course_key === 'bb-ad-ict' || lesson.course_key === 'learn') {
+        if (lesson.course_key) {
           setActiveTab(lesson.course_key);
         }
         setReaderMode('in-depth');
@@ -491,16 +551,43 @@ export function PrepLibrary() {
     };
   }, [selectedLessonId]);
 
-  const trackKey = activeTab === 'bb-ad-ict' ? 'bb-ad-ict' : 'learn';
+  const coursesList: PrepCourseMeta[] = useMemo(() => {
+    if (catalogCourses.length > 0) return catalogCourses;
+    const keys = new Set<string>(['learn']);
+    for (const s of subjects) {
+      if (s.course_key) keys.add(s.course_key);
+    }
+    return Array.from(keys).map((k, idx) => ({
+      key: k,
+      title: k === 'learn' ? 'Study Contents' : k,
+      short_title: k === 'learn' ? 'Study Contents' : k,
+      hero_title: k === 'learn' ? 'Study Contents & Concept Guides' : k,
+      description: 'Bilingual EN & বাংলা study guides and linked PYQs.',
+      icon_name: k === 'learn' ? 'book' : 'flame',
+      badge_tone: k === 'learn' ? 'primary' : 'warning',
+      is_crash: k !== 'learn',
+      show_in_nav: true,
+      is_active: true,
+      order_index: idx,
+      subject_count: subjects.filter((s) => s.course_key === k).length,
+      lesson_count: lessonsMeta.filter((l) => l.course_key === k).length,
+      linked_question_count: 0,
+    }));
+  }, [catalogCourses, subjects, lessonsMeta]);
 
-  const learnLessonsCount = useMemo(
-    () => lessonsMeta.filter((l) => l.course_key === 'learn').length,
-    [lessonsMeta]
+  const courseMap = useMemo(
+    () => new Map(coursesList.map((c) => [c.key, c])),
+    [coursesList]
   );
-  const crashLessonsCount = useMemo(
-    () => lessonsMeta.filter((l) => l.course_key === 'bb-ad-ict').length,
-    [lessonsMeta]
-  );
+
+  const trackKey: PrepCourseKey =
+    activeTab === 'syllabus'
+      ? 'learn'
+      : courseMap.has(activeTab)
+      ? activeTab
+      : coursesList[0]?.key || 'learn';
+  const currentCourseMeta = courseMap.get(trackKey) || coursesList[0];
+  const isCrashTrack = Boolean(currentCourseMeta?.is_crash);
 
   const trackSubjects = useMemo(
     () => subjects.filter((s) => s.course_key === trackKey),
@@ -726,7 +813,7 @@ export function PrepLibrary() {
 
   const openSubject = (subjectId: string) => {
     const matched = subjects.find((s) => s.id === subjectId);
-    const nextTab: LibraryTab = matched?.course_key === 'bb-ad-ict' ? 'bb-ad-ict' : 'learn';
+    const nextTab: LibraryTab = matched?.course_key || 'learn';
     setActiveTab(nextTab);
     setSelectedSubjectId(subjectId);
     setSelectedLessonId('');
@@ -735,6 +822,9 @@ export function PrepLibrary() {
   };
 
   const openLesson = (lessonId: string, subjectId?: string) => {
+    if (lessonDrawerRef.current?.open) {
+      lessonDrawerRef.current.close();
+    }
     setSelectedLessonId(lessonId);
     const params: Record<string, string> = { course: trackKey, lesson: lessonId };
     if (subjectId || selectedSubjectId) params.subject = subjectId || selectedSubjectId;
@@ -851,12 +941,15 @@ export function PrepLibrary() {
   };
 
   // -------------------------------------------------------
-  // 1. Reader Studio View
+  // 1. Calm Distraction-Free Reader Studio
   // -------------------------------------------------------
   if (selectedLessonId) {
     const isCompleted = completedIds.has(selectedLessonId);
     const subjectTitle = selectedSubject?.title_en || 'Subject';
     const bankSubjectTitle = selectedSubject ? resolveBankSubjectName(selectedSubject) : 'Subject';
+    const activeCourseMeta =
+      (activeLesson?.course_key && courseMap.get(activeLesson.course_key)) || currentCourseMeta;
+    const moduleDoneCount = subjectAllLessons.filter((l) => completedIds.has(l.id)).length;
 
     const rawReturnTo = searchParams.get('returnTo');
     const returnTo = rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : null;
@@ -872,21 +965,26 @@ export function PrepLibrary() {
       },
     ];
 
+    const writtenLink =
+      bankSubjectTitle === 'Bangla' || bankSubjectTitle === 'English'
+        ? `/exams?tab=written&q=${encodeURIComponent(bankSubjectTitle)}`
+        : `/exams?tab=written&subject=${encodeURIComponent(bankSubjectTitle)}`;
+
     return (
-      <div className="mx-auto max-w-6xl min-w-0 space-y-5 pb-16">
+      <div className="w-full min-w-0 pb-20">
         {readerMode !== 'questions' && (
           <div
             ref={progressBarRef}
             aria-hidden="true"
-            className="mwg-reading-progress fixed inset-x-0 top-0 z-[120] h-1 pointer-events-none bg-zinc-200/70 dark:bg-zinc-800/80"
+            className="mwg-reading-progress fixed inset-x-0 top-0 z-[120] h-[3px] pointer-events-none bg-zinc-200/70 dark:bg-zinc-800/80"
           >
             <span className="mwg-reading-progress-fill block h-full w-full" />
           </div>
         )}
 
-        {/* Compact Top Reader Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-          <div className="flex items-center gap-2 min-w-0">
+        {/* Single Slim Sticky Reader Utility Bar (under 10% viewport height) */}
+        <header className="sticky top-0 z-30 -mx-2 sm:mx-0 mb-6 flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--background)]/92 backdrop-blur-md px-3 sm:px-4 py-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {returnTo && (
               <Link to={returnTo} className={buttonClass('primary', 'sm', 'shrink-0')}>
                 <ArrowLeft size={14} /> {returnLabel || 'Study Plan'}
@@ -895,27 +993,47 @@ export function PrepLibrary() {
             <button
               type="button"
               onClick={() => {
+                setReadingFocus(false);
                 setSelectedLessonId('');
                 setActiveLesson(null);
                 setSearchParams(
                   selectedSubjectId ? { course: trackKey, subject: selectedSubjectId } : { course: trackKey }
                 );
               }}
-              className="btn btn-secondary btn-sm inline-flex items-center gap-1.5 shrink-0"
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)] transition-colors shrink-0 min-h-[34px]"
+              aria-label="Back to module lessons"
             >
-              <ArrowLeft size={15} /> Back
+              <ArrowLeft size={15} />
+              <span className="hidden xs:inline sm:inline">Back</span>
             </button>
-            <div className="hidden sm:flex items-center gap-1.5 text-xs sm:text-sm text-[var(--text-muted)] min-w-0 truncate">
-              <span>{trackKey === 'bb-ad-ict' ? 'AD Crash' : 'Study Contents'}</span>
-              <ChevronRight size={13} className="shrink-0" />
-              <span className="truncate font-medium text-[var(--text)]">{subjectTitle}</span>
+
+            <div className="hidden md:flex items-center gap-1.5 text-xs text-[var(--text-muted)] min-w-0 truncate">
+              <span className="truncate max-w-[140px]">{activeCourseMeta?.short_title || 'Library'}</span>
+              <ChevronRight size={12} className="shrink-0 opacity-60" />
+              <span className="truncate max-w-[200px] font-medium text-[var(--text-main)]">{subjectTitle}</span>
             </div>
+
+            {subjectAllLessons.length > 1 && (
+              <button
+                type="button"
+                onClick={() => lessonDrawerRef.current?.showModal()}
+                className={`prep-reader-drawer-btn ${
+                  isReadingFocus ? '!inline-flex' : ''
+                } items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-main)] hover:border-[var(--primary)] transition-colors shrink-0 min-h-[34px]`}
+                title="Browse all lessons in this module"
+              >
+                <List size={14} className="text-[var(--text-muted)]" />
+                <span className="tabular-nums">
+                  {currentLessonIndex >= 0 ? `${currentLessonIndex + 1}/${subjectAllLessons.length}` : `${subjectAllLessons.length} lessons`}
+                </span>
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Font scale switcher */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Segmented typography size control */}
             <div
-              className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--background)] p-0.5"
+              className="hidden sm:inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5"
               role="group"
               aria-label="Reading text size"
             >
@@ -925,8 +1043,8 @@ export function PrepLibrary() {
                   type="button"
                   onClick={() => setProseScale(sc)}
                   aria-pressed={proseScale === sc}
-                  title={PROSE_SCALE_STYLES[sc].label}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                  title={`${PROSE_SCALE_STYLES[sc].label} text`}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors min-h-[28px] ${
                     proseScale === sc
                       ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -938,11 +1056,11 @@ export function PrepLibrary() {
             </div>
 
             {activeLesson?.has_bn && (
-              <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--background)] p-0.5">
+              <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5">
                 <button
                   type="button"
                   onClick={() => setLang('en')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors min-h-[28px] ${
                     lang === 'en'
                       ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -953,7 +1071,7 @@ export function PrepLibrary() {
                 <button
                   type="button"
                   onClick={() => setLang('bn')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors min-h-[28px] ${
                     lang === 'bn'
                       ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -966,66 +1084,139 @@ export function PrepLibrary() {
 
             <button
               type="button"
-              onClick={() => handleToggleCompleted(selectedLessonId)}
-              className={`btn btn-sm inline-flex items-center gap-1.5 ${
-                isCompleted ? 'btn-primary' : 'btn-secondary'
+              onClick={toggleReadingFocus}
+              aria-pressed={isReadingFocus}
+              title={isReadingFocus ? 'Exit Focus Reading Mode (Esc or F)' : 'Focus Reading Mode (F)'}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors min-h-[34px] ${
+                isReadingFocus
+                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
-              {isCompleted ? <CheckCircle2 size={15} /> : <Circle size={15} />}
-              {isCompleted ? 'Completed' : 'Mark Complete'}
+              {isReadingFocus ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              <span className="hidden sm:inline">{isReadingFocus ? 'Exit Focus' : 'Focus'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleToggleCompleted(selectedLessonId)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors min-h-[34px] ${
+                isCompleted
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  : 'bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-95'
+              }`}
+            >
+              {isCompleted ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+              <span className="hidden xs:inline sm:inline">{isCompleted ? 'Done' : 'Complete'}</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* 2-Column Split Reader Workspace */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start min-w-0">
-          <article className="min-w-0 lg:col-span-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xs">
+        {/* Reader Workspace: Deterministic 3-pane Docs layout (1536px+), 2-pane (1024px+), and spacious Focus Studio */}
+        <div className={`prep-reader-grid min-w-0 ${isReadingFocus ? 'is-focus' : ''}`}>
+          {/* Left Module Navigator (Desktop 1536px+ outside Focus Mode) */}
+          {!isReadingFocus && subjectAllLessons.length > 0 && (
+            <aside className="prep-reader-aside-modules sticky top-16 space-y-2.5 min-w-0 py-1">
+              <div className="flex items-center justify-between gap-2 px-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] truncate">
+                  Module Lessons
+                </span>
+                <span className="text-[11px] font-semibold tabular-nums text-[var(--primary)]">
+                  {moduleDoneCount}/{subjectAllLessons.length}
+                </span>
+              </div>
+              <nav
+                aria-label="Module lessons"
+                className="space-y-0.5 max-h-[calc(100vh-8rem)] overflow-y-auto pr-1"
+              >
+                {subjectAllLessons.map((les, idx) => {
+                  const current = les.id === selectedLessonId;
+                  const done = completedIds.has(les.id);
+                  return (
+                    <button
+                      key={les.id}
+                      type="button"
+                      onClick={() => openLesson(les.id, les.subject_id)}
+                      className={`w-full flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs transition-colors ${
+                        current
+                          ? 'bg-[var(--primary-soft)] font-semibold text-[var(--primary)]'
+                          : 'hover:bg-[var(--surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-bold tabular-nums ${
+                          done
+                            ? 'bg-emerald-500 text-white'
+                            : current
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                            : 'bg-[var(--surface-hover)] text-[var(--text-main)]'
+                        }`}
+                      >
+                        {done ? <CheckCircle2 size={11} /> : idx + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 leading-snug line-clamp-2">{les.title_en}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </aside>
+          )}
+
+          <article
+            className={`min-w-0 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${
+              isReadingFocus ? 'px-5 py-6 sm:px-10 sm:py-9' : 'px-5 py-6 sm:px-9 sm:py-8'
+            }`}
+          >
             {lessonLoading || !activeLesson ? (
-              <div className="p-8 space-y-4">
-                <div className="h-6 w-2/3 animate-pulse rounded-xl bg-[var(--surface-hover)]" />
-                <div className="h-4 w-1/3 animate-pulse rounded-xl bg-[var(--surface-hover)]" />
-                <div className="h-48 animate-pulse rounded-2xl bg-[var(--surface-hover)]" />
+              <div className="space-y-4 py-4">
+                <div className="h-4 w-40 animate-pulse rounded bg-[var(--surface-hover)]" />
+                <div className="h-8 w-3/4 animate-pulse rounded-lg bg-[var(--surface-hover)]" />
+                <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--surface-hover)]" />
+                <div className="h-56 animate-pulse rounded-xl bg-[var(--surface-hover)]" />
               </div>
             ) : (
-              <div className="min-w-0">
-                {/* Article Header */}
-                <div className="border-b border-[var(--border)] bg-gradient-to-br from-[var(--primary)]/8 via-[var(--surface)] to-[var(--surface)] p-5 sm:p-7 space-y-3">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                    <span className="badge badge-primary">
-                      {activeLesson.course_key === 'bb-ad-ict' ? 'AD (ICT) Crash Course' : subjectTitle}
+              <div className="w-full min-w-0">
+                {/* Quiet Typographic Article Header */}
+                <div className="space-y-3 pb-5 border-b border-[var(--border)]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                    <span className="font-semibold text-[var(--primary)]">
+                      {activeCourseMeta?.short_title || subjectTitle}
                     </span>
+                    <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Clock size={13} /> {activeLesson.minutes} min read
+                      <Clock size={12} /> {activeLesson.minutes} min read
                     </span>
                     {activeLesson.question_count > 0 && (
-                      <span className="inline-flex items-center gap-1">
-                        <FileQuestion size={13} /> {activeLesson.question_count} linked Qs
-                      </span>
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">{activeLesson.question_count} linked Qs</span>
+                      </>
                     )}
                     {activeLesson.has_bn && (
-                      <span className="inline-flex items-center gap-1">
-                        <Languages size={13} /> Bilingual EN / বাংলা
-                      </span>
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>EN / বাংলা</span>
+                      </>
                     )}
                   </div>
 
-                  <h1 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)] leading-snug [text-wrap:balance]">
+                  <h1 className="text-2xl sm:text-[1.95rem] font-extrabold text-[var(--text-main)] leading-[1.22] tracking-tight [text-wrap:balance]">
                     {lang === 'bn' && activeLesson.has_bn && activeLesson.title_bn
                       ? activeLesson.title_bn
                       : activeLesson.title_en}
                   </h1>
                   {cleanInlineBangla(activeLesson.title_en, activeLesson.title_bn) && (
-                    <p className="text-sm text-[var(--text-muted)]">
+                    <p className="text-sm sm:text-base text-[var(--text-muted)]">
                       {lang === 'bn' ? activeLesson.title_en : activeLesson.title_bn}
                     </p>
                   )}
 
-                  {/* Single-row non-wrapping Reader Mode Tab Strip */}
-                  <div className="pt-2 min-w-0 max-w-full">
+                  {/* Minimalist Underline View Switcher (MWG Tabs Pattern) */}
+                  <div className="pt-2 -mb-[21px] min-w-0 max-w-full">
                     <div
                       role="tablist"
                       aria-label="Lesson study views"
-                      className="flex min-w-0 max-w-full gap-1.5 overflow-x-auto pb-1"
+                      className="flex min-w-0 max-w-full gap-4 overflow-x-auto"
                     >
                       {readerTabModes.map((m) => {
                         const selected = readerMode === m.id;
@@ -1036,10 +1227,10 @@ export function PrepLibrary() {
                             role="tab"
                             aria-selected={selected}
                             onClick={() => setReaderMode(m.id)}
-                            className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                            className={`shrink-0 inline-flex items-center gap-1.5 border-b-2 pb-2.5 pt-1 text-xs sm:text-[13px] font-semibold transition-colors ${
                               selected
-                                ? 'border-[var(--primary)] border-b-2 bg-[var(--primary-soft)] text-[var(--primary)]'
-                                : 'border-[var(--border)] bg-[var(--background)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                                ? 'border-[var(--primary)] text-[var(--primary)]'
+                                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
                             }`}
                           >
                             {m.icon}
@@ -1051,20 +1242,20 @@ export function PrepLibrary() {
                   </div>
                 </div>
 
-                {/* Mobile Collapsible Lesson Outline */}
+                {/* Collapsible Section Outline on Mobile (< 1024px) */}
                 {headings.length > 1 && readerMode !== 'questions' && (
-                  <div className="lg:hidden mwg-accordion border-b border-[var(--border)] bg-[var(--background)]/45">
+                  <div className="prep-reader-mobile-outline mt-5 mwg-accordion">
                     <details>
-                      <summary className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      <summary className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                         In this lesson ({headings.length} sections)
                       </summary>
-                      <nav aria-label="Lesson outline mobile" className="px-4 pb-4 space-y-1">
+                      <nav aria-label="Lesson outline mobile" className="px-4 pb-3 space-y-1">
                         {headings.map((h) => (
                           <a
                             key={h.id}
                             href={`#${h.id}`}
                             onClick={(e) => jumpToHeading(e, h.id)}
-                            className={`block rounded-lg px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--surface-hover)] ${
+                            className={`block rounded-md px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--surface-hover)] ${
                               h.level === 3 ? 'pl-5 text-[var(--text-muted)]' : 'font-semibold text-[var(--text-main)]'
                             }`}
                           >
@@ -1076,22 +1267,17 @@ export function PrepLibrary() {
                   </div>
                 )}
 
-                {/* Reading Canvas */}
-                <div className="p-5 sm:p-8 min-w-0">
+                {/* Focused Prose Canvas */}
+                <div className="py-7 sm:py-9 min-w-0" style={PROSE_SCALE_STYLES[proseScale].vars}>
                   {readerMode === 'questions' ? (
                     <LinkedQuestionsPanel lesson={activeLesson} subjectTitle={bankSubjectTitle} />
                   ) : (
-                    <div
-                      className="max-w-[68ch] min-w-0"
-                      style={PROSE_SCALE_STYLES[proseScale].vars}
-                    >
-                      <RichLessonContent markdown={readerMarkdown} />
-                    </div>
+                    <RichLessonContent markdown={readerMarkdown} />
                   )}
                 </div>
 
-                {/* Prev / Next Lesson Footer Stepper */}
-                <div className="border-t border-[var(--border)] bg-[var(--background)]/65 px-5 sm:px-7 py-5 flex flex-wrap items-center justify-between gap-3">
+                {/* Calm Stepper Footer */}
+                <footer className="border-t border-[var(--border)] pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     {prevLesson && (
                       <button
@@ -1108,248 +1294,250 @@ export function PrepLibrary() {
                         onClick={() => openLesson(nextLesson.id)}
                         className="btn btn-primary btn-sm inline-flex items-center gap-1.5"
                       >
-                        Next: <span className="max-w-[180px] truncate">{nextLesson.title_en}</span>{' '}
+                        Next: <span className="max-w-[200px] truncate">{nextLesson.title_en}</span>{' '}
                         <ArrowRight size={14} />
                       </button>
                     )}
                   </div>
 
-                  <Link
-                    to={`/exams?tab=bank&subject=${encodeURIComponent(bankSubjectTitle)}`}
-                    className="btn btn-ghost btn-sm inline-flex items-center gap-1.5 text-[var(--primary)]"
-                  >
-                    <Sparkles size={14} /> Drill Subject MCQs
-                  </Link>
-                </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to={`/exams?tab=bank&subject=${encodeURIComponent(bankSubjectTitle)}`}
+                      className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
+                    >
+                      <Zap size={13} /> Drill {bankSubjectTitle} MCQs
+                    </Link>
+                    <span className="text-[var(--border)]" aria-hidden="true">|</span>
+                    <button
+                      type="button"
+                      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                      className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-1"
+                    >
+                      <ArrowUp size={13} /> Top
+                    </button>
+                  </div>
+                </footer>
               </div>
             )}
           </article>
 
-          {/* Right Sticky Reader Rail (Desktop) */}
-          <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-6 space-y-4 min-w-0">
-            {headings.length > 0 && readerMode !== 'questions' && (
-              <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
-                  On This Page
-                </div>
-                <nav aria-label="On this page" className="mwg-toc-nav space-y-0.5 max-h-72 overflow-y-auto pr-1">
-                  {headings.map((h) => {
-                    const isCurrent = activeHeadingId === h.id;
-                    return (
-                      <a
-                        key={h.id}
-                        href={`#${h.id}`}
-                        aria-current={isCurrent ? 'true' : undefined}
-                        onClick={(e) => jumpToHeading(e, h.id)}
-                        className={`block border-l-2 py-1.5 pr-2.5 text-xs rounded-r-lg transition-colors truncate ${
-                          h.level === 3 ? 'pl-5' : 'pl-3'
-                        } ${
-                          isCurrent
-                            ? 'target-current border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
-                            : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)]/50'
-                        }`}
-                      >
-                        {h.text}
-                      </a>
-                    );
-                  })}
-                </nav>
-              </div>
-            )}
-
-            {subjectAllLessons.length > 0 && (
-              <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] truncate">
-                    Module Lessons
-                  </span>
-                  <span className="text-[11px] font-bold tabular-nums text-[var(--primary)]">
-                    {subjectAllLessons.filter((l) => completedIds.has(l.id)).length}/{subjectAllLessons.length}
-                  </span>
-                </div>
-                <div className="space-y-1 max-h-80 overflow-y-auto pr-1">
-                  {subjectAllLessons.map((les, idx) => {
-                    const current = les.id === selectedLessonId;
-                    const done = completedIds.has(les.id);
-                    return (
-                      <button
-                        key={les.id}
-                        type="button"
-                        onClick={() => openLesson(les.id, les.subject_id)}
-                        className={`w-full flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
-                          current
-                            ? 'border-[var(--primary)] bg-[var(--primary-soft)]/70 font-semibold text-[var(--text-main)]'
-                            : 'border-transparent hover:bg-[var(--surface-hover)]/60 text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                        }`}
-                      >
-                        <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold ${
-                            done
-                              ? 'bg-emerald-500 text-white'
-                              : current
-                              ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                              : 'bg-[var(--surface-hover)] text-[var(--text-main)]'
+          {/* Quiet Right Outline Rail (Always visible 1024px+, clean TOC + quick jump) */}
+          <aside className="prep-reader-aside-toc sticky top-16 space-y-6 min-w-0 py-2">
+              {headings.length > 0 && readerMode !== 'questions' && (
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-2">
+                    On This Page
+                  </div>
+                  <nav
+                    aria-label="On this page"
+                    className="mwg-toc-nav space-y-0.5 max-h-[62vh] overflow-y-auto border-l border-[var(--border)]"
+                  >
+                    {headings.map((h) => {
+                      const isCurrent = activeHeadingId === h.id;
+                      return (
+                        <a
+                          key={h.id}
+                          href={`#${h.id}`}
+                          aria-current={isCurrent ? 'true' : undefined}
+                          onClick={(e) => jumpToHeading(e, h.id)}
+                          className={`-ml-px block border-l-2 py-1.5 pr-2 text-xs leading-snug transition-colors line-clamp-2 ${
+                            h.level === 3 ? 'pl-5' : 'pl-3'
+                          } ${
+                            isCurrent
+                              ? 'target-current border-[var(--primary)] text-[var(--primary)] font-semibold'
+                              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
                           }`}
                         >
-                          {done ? <CheckCircle2 size={12} /> : idx + 1}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{les.title_en}</span>
-                      </button>
-                    );
-                  })}
+                          {h.text}
+                        </a>
+                      );
+                    })}
+                  </nav>
+                </div>
+              )}
+
+              <div className="border-t border-[var(--border)] pt-4 space-y-2 px-1">
+                {subjectAllLessons.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => lessonDrawerRef.current?.showModal()}
+                    className={`prep-reader-drawer-btn ${
+                      isReadingFocus ? '!flex' : ''
+                    } w-full items-center justify-between text-xs font-medium text-[var(--text-main)] hover:text-[var(--primary)] py-1 transition-colors`}
+                  >
+                    <span>Module Lessons ({moduleDoneCount}/{subjectAllLessons.length})</span>
+                    <ChevronRight size={13} className="text-[var(--text-muted)]" />
+                  </button>
+                )}
+                <Link
+                  to={`/exams?tab=bank&subject=${encodeURIComponent(bankSubjectTitle)}`}
+                  className="flex items-center justify-between text-xs font-medium text-[var(--text-muted)] hover:text-[var(--primary)] py-1 transition-colors"
+                >
+                  <span>MCQ Bank ({bankSubjectTitle})</span>
+                  <ChevronRight size={13} />
+                </Link>
+                <Link
+                  to={writtenLink}
+                  className="flex items-center justify-between text-xs font-medium text-[var(--text-muted)] hover:text-[var(--primary)] py-1 transition-colors"
+                >
+                  <span>Written Practice Guides</span>
+                  <ChevronRight size={13} />
+                </Link>
+              </div>
+            </aside>
+        </div>
+
+        {/* Progressive-Disclosure Slide-Over Module Lessons Dialog */}
+        <dialog
+          ref={lessonDrawerRef}
+          aria-label={`${subjectTitle} lessons`}
+          onClick={(e) => {
+            if (e.target === lessonDrawerRef.current) lessonDrawerRef.current.close();
+          }}
+          className="m-0 ml-auto h-full max-h-full w-full max-w-sm border-l border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text-main)] shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-[2px]"
+        >
+          <div className="flex h-full flex-col">
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Module Outline · {moduleDoneCount}/{subjectAllLessons.length}
+                </div>
+                <div className="text-sm font-bold text-[var(--text-main)] truncate mt-0.5">
+                  {subjectTitle}
                 </div>
               </div>
-            )}
-
-            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Practice Next
-              </div>
-              <Link
-                to={`/exams?tab=bank&subject=${encodeURIComponent(bankSubjectTitle)}`}
-                className={buttonClass('primary', 'sm', 'w-full justify-between')}
+              <button
+                type="button"
+                autoFocus
+                onClick={() => lessonDrawerRef.current?.close()}
+                aria-label="Close lessons outline"
+                className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <Zap size={14} /> MCQ Bank ({bankSubjectTitle})
-                </span>
-                <ChevronRight size={14} />
-              </Link>
-              <Link
-                to={
-                  bankSubjectTitle === 'Bangla' || bankSubjectTitle === 'English'
-                    ? `/exams?tab=written&q=${encodeURIComponent(bankSubjectTitle)}`
-                    : `/exams?tab=written&subject=${encodeURIComponent(bankSubjectTitle)}`
-                }
-                className={buttonClass('secondary', 'sm', 'w-full justify-between')}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <PenLine size={14} /> Written Practice Guides
-                </span>
-                <ChevronRight size={14} />
-              </Link>
+                <X size={18} />
+              </button>
             </div>
-          </aside>
-        </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-1">
+              {subjectAllLessons.map((les, idx) => {
+                const current = les.id === selectedLessonId;
+                const done = completedIds.has(les.id);
+                return (
+                  <button
+                    key={les.id}
+                    type="button"
+                    onClick={() => openLesson(les.id, les.subject_id)}
+                    className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
+                      current
+                        ? 'bg-[var(--primary-soft)] font-semibold text-[var(--primary)]'
+                        : 'hover:bg-[var(--surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold ${
+                        done
+                          ? 'bg-emerald-500 text-white'
+                          : current
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface-hover)] text-[var(--text-main)]'
+                      }`}
+                    >
+                      {done ? <CheckCircle2 size={12} /> : idx + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{les.title_en}</div>
+                      <div className="text-[11px] opacity-75 tabular-nums">{les.minutes}m</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </dialog>
       </div>
     );
   }
 
   // -------------------------------------------------------
-  // 2. Main Study Contents & Syllabus Hub
+  // 2. Calm Editorial Library & Syllabus Hub
   // -------------------------------------------------------
   const trackPct =
     trackLessons.length > 0 ? Math.round((completedCountInTrack / trackLessons.length) * 100) : 0;
 
+  const libraryTabs: Array<{ id: LibraryTab; label: string; icon: React.ReactNode }> = [
+    ...coursesList.map((c) => {
+      const liveCount = lessonsMeta.filter((l) => l.course_key === c.key).length;
+      const badgeCount = c.lesson_count > 0 ? c.lesson_count : liveCount;
+      return {
+        id: c.key,
+        label: `${c.short_title} (${badgeCount})`,
+        icon: c.icon_name === 'book' || !c.is_crash ? <BookOpen size={14} /> : <Flame size={14} />,
+      };
+    }),
+    {
+      id: 'syllabus',
+      label: `Syllabus (${chapters.length})`,
+      icon: <ListChecks size={14} />,
+    },
+  ];
+
   return (
-    <div className="mx-auto max-w-6xl min-w-0 space-y-6 pb-16">
-      {/* Top StudyMate Library & Syllabus Hero */}
-      <section className="rounded-3xl border border-[var(--border)] bg-gradient-to-br from-[var(--primary)]/10 via-[var(--surface)] to-emerald-500/8 p-5 sm:p-7 space-y-5">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start min-w-0">
-          <div className="min-w-0 lg:col-span-7 space-y-2.5">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
-              <BookOpen size={14} /> StudyMate Knowledge Library · Bilingual EN & বাংলা
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] tracking-tight [text-wrap:balance]">
+    <div className="w-full min-w-0 space-y-6 pb-16">
+      {/* Clean Flat Editorial Hub Header */}
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-5 sm:px-7 sm:py-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0 space-y-1.5 max-w-2xl">
+            <h1 className="text-2xl sm:text-[1.75rem] font-extrabold text-[var(--text-main)] tracking-tight [text-wrap:balance]">
               {activeTab === 'syllabus'
                 ? 'Exam Syllabus Blueprint'
-                : activeTab === 'bb-ad-ict'
-                ? 'AD (ICT) Crash Course'
-                : 'Study Contents & Concept Guides'}
+                : currentCourseMeta?.hero_title || currentCourseMeta?.title || 'Study Contents & Concept Guides'}
             </h1>
             <p className="text-sm text-[var(--text-muted)] leading-relaxed [text-wrap:pretty]">
               {activeTab === 'syllabus'
-                ? 'Inspect every syllabus chapter ranked by exam bank density, jump straight into linked lessons, or drill chapter-specific MCQ and Written sets.'
-                : 'Deep bilingual concept guides with diagrams, exam traps, quick revision notes, and instant practice questions synced to your reading progress.'}
+                ? 'Inspect syllabus chapters ranked by exam bank density, open linked lessons, or practice topic MCQ & Written sets.'
+                : currentCourseMeta?.description ||
+                  'Bilingual concept guides with worked examples, revision notes, and linked PYQs.'}
             </p>
-          </div>
-
-          <div className="min-w-0 lg:col-span-5 grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 px-3 py-3 text-center">
-              <div className="text-lg sm:text-2xl font-extrabold tabular-nums text-[var(--text-main)]">
-                {activeTab === 'syllabus' ? groupedSyllabus.length : trackSubjects.length}
-              </div>
-              <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                {activeTab === 'syllabus' ? 'Subjects' : 'Modules'}
-              </div>
-            </div>
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 px-3 py-3 text-center">
-              <div className="text-lg sm:text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
-                {activeTab === 'syllabus' ? syllabusTotals.mcq.toLocaleString() : completedCountInTrack}
-              </div>
-              <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                {activeTab === 'syllabus' ? 'Syllabus MCQs' : 'Read Done'}
-              </div>
-            </div>
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 px-3 py-3 text-center">
-              <div className="text-lg sm:text-2xl font-extrabold tabular-nums text-[var(--primary)]">
-                {activeTab === 'syllabus' ? filteredChapters.length : trackLessons.length}
-              </div>
-              <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                {activeTab === 'syllabus' ? 'Chapters' : 'Lessons'}
-              </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs font-medium text-[var(--text-muted)] tabular-nums">
+              {activeTab === 'syllabus' ? (
+                <>
+                  <span><strong className="text-[var(--text-main)]">{groupedSyllabus.length}</strong> subjects</span>
+                  <span><strong className="text-[var(--text-main)]">{filteredChapters.length}</strong> chapters</span>
+                  <span><strong className="text-[var(--text-main)]">{syllabusTotals.mcq.toLocaleString()}</strong> MCQs</span>
+                </>
+              ) : (
+                <>
+                  <span><strong className="text-[var(--text-main)]">{trackSubjects.length}</strong> modules</span>
+                  <span><strong className="text-[var(--text-main)]">{trackLessons.length}</strong> lessons</span>
+                  <span>
+                    <strong className="text-emerald-600 dark:text-emerald-400">{completedCountInTrack}</strong> completed ({trackPct}%)
+                  </span>
+                </>
+              )}
             </div>
           </div>
-        </div>
 
-        {/* Resume Learning Strip inside Hero */}
-        {!loading && activeTab !== 'syllabus' && !selectedSubject && nextUnreadInTrack && (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--background)]/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-bold uppercase tracking-wider text-[var(--primary)]">
-                  {completedCountInTrack > 0 ? 'Continue Reading' : 'Start Track'}
-                </span>
-                <span className="font-semibold tabular-nums text-[var(--text-muted)]">
-                  {completedCountInTrack}/{trackLessons.length} completed ({trackPct}%)
-                </span>
-              </div>
-              <div className="text-sm font-bold text-[var(--text-main)] truncate">
-                {nextUnreadInTrack.title_en}
-              </div>
-              <div className="h-1.5 rounded-full bg-[var(--surface-hover)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[var(--primary)] to-emerald-500 transition-all"
-                  style={{ width: `${trackPct}%` }}
-                />
-              </div>
-            </div>
+          {!loading && activeTab !== 'syllabus' && !selectedSubject && nextUnreadInTrack && (
             <button
               type="button"
               onClick={() => openLesson(nextUnreadInTrack.id, nextUnreadInTrack.subject_id)}
-              className="btn btn-primary btn-sm inline-flex items-center gap-1.5 shrink-0 self-start sm:self-center"
+              className="btn btn-primary btn-sm inline-flex items-center gap-2 shrink-0 self-start lg:self-center"
             >
-              <Play size={14} /> {completedCountInTrack > 0 ? 'Resume Reading' : 'Start Lesson 1'}
+              <Play size={14} />
+              <span className="max-w-[200px] truncate">
+                {completedCountInTrack > 0 ? `Resume: ${nextUnreadInTrack.title_en}` : 'Start Lesson 1'}
+              </span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Single-Row Scrollable Tabs + Search */}
-        <div className="pt-3 border-t border-[var(--border)] flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
+        {/* Single-Row Minimalist Underline Track Tabs + Search */}
+        <div className="border-t border-[var(--border)] pt-3 -mb-5 sm:-mb-6 pb-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
           <div className="min-w-0 max-w-full">
             <div
               role="tablist"
-              aria-label="Knowledge library sections"
-              className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1"
+              aria-label="Knowledge library tracks"
+              className="flex min-w-0 max-w-full gap-5 overflow-x-auto pb-1"
             >
-              {(
-                [
-                  {
-                    id: 'learn',
-                    label: `Study Contents (${learnLessonsCount})`,
-                    icon: <BookOpen size={14} />,
-                  },
-                  {
-                    id: 'bb-ad-ict',
-                    label: `AD Crash (${crashLessonsCount})`,
-                    icon: <Flame size={14} />,
-                  },
-                  {
-                    id: 'syllabus',
-                    label: `Syllabus (${chapters.length})`,
-                    icon: <ListChecks size={14} />,
-                  },
-                ] as Array<{ id: LibraryTab; label: string; icon: React.ReactNode }>
-              ).map((t) => {
+              {libraryTabs.map((t) => {
                 const selected = activeTab === t.id;
                 return (
                   <button
@@ -1358,10 +1546,10 @@ export function PrepLibrary() {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => switchTab(t.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold border transition-colors ${
+                    className={`shrink-0 inline-flex items-center gap-1.5 border-b-2 py-2 text-xs sm:text-[13px] font-semibold transition-colors ${
                       selected
-                        ? 'border-[var(--primary)] border-b-2 bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                        ? 'border-[var(--primary)] text-[var(--primary)]'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     {t.icon}
@@ -1372,9 +1560,9 @@ export function PrepLibrary() {
             </div>
           </div>
 
-          <div className="relative w-full lg:w-60 shrink-0">
+          <div className="relative w-full lg:w-64 shrink-0">
             <Search
-              size={16}
+              size={15}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
             />
             <input
@@ -1382,9 +1570,9 @@ export function PrepLibrary() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={
-                activeTab === 'syllabus' ? 'Search chapters or subjects...' : 'Search subjects or lessons...'
+                activeTab === 'syllabus' ? 'Search chapters or subjects...' : 'Search modules or lessons...'
               }
-              className="input pl-9 w-full"
+              className="input pl-9 py-1.5 text-sm w-full"
             />
           </div>
         </div>
@@ -1655,7 +1843,7 @@ export function PrepLibrary() {
             </div>
           ) : (
             /* High-Yield Priority View */
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
               {priorityChapters.map((ch, idx) => {
                 const weightPct = Math.max(
                   6,
@@ -1725,9 +1913,9 @@ export function PrepLibrary() {
           const bankInfo = getSubjectBankCounts(selectedSubject);
 
           return (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start min-w-0">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[360px_minmax(0,1fr)] items-start min-w-0">
               {/* Left Sticky Module Summary Card */}
-              <aside className="min-w-0 lg:col-span-4 lg:sticky lg:top-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
+              <aside className="min-w-0 lg:sticky lg:top-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -1736,7 +1924,7 @@ export function PrepLibrary() {
                   }}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--primary)] hover:underline"
                 >
-                  <ArrowLeft size={14} /> All {trackKey === 'bb-ad-ict' ? 'Crash Course' : 'Library'} Modules
+                  <ArrowLeft size={14} /> All {currentCourseMeta?.short_title || 'Library'} Modules
                 </button>
 
                 <div className="space-y-1">
@@ -1804,7 +1992,7 @@ export function PrepLibrary() {
               </aside>
 
               {/* Right Lesson Curriculum List */}
-              <div className="min-w-0 lg:col-span-8 space-y-3">
+              <div className="min-w-0 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     Curriculum ({subjectLessons.length})
@@ -1976,7 +2164,7 @@ export function PrepLibrary() {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 min-w-0">
               {filteredSubjects.map((subj, idx) => {
                 const stat = subjectStatsMap.get(subj.id) || {
                   total: subj.lesson_count,
@@ -2009,7 +2197,7 @@ export function PrepLibrary() {
                         >
                           {isDone ? (
                             <CheckCircle2 size={19} />
-                          ) : activeTab === 'bb-ad-ict' ? (
+                          ) : isCrashTrack ? (
                             <Flame size={19} />
                           ) : (
                             String(idx + 1).padStart(2, '0')

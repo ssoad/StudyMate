@@ -19,6 +19,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.armorclub.studymate.data.BundledCourses
 import org.armorclub.studymate.data.model.PlanSectionMix
+import org.armorclub.studymate.data.model.PrepCourseSummary
 import org.armorclub.studymate.data.model.PrepDashboardSummary
 import org.armorclub.studymate.data.model.PrepDigest
 import org.armorclub.studymate.data.model.PrepExamAttempt
@@ -65,7 +66,11 @@ class PrepRepository(
     private val _dashboardSummary = MutableStateFlow<PrepDashboardSummary?>(null)
     val dashboardSummary: StateFlow<PrepDashboardSummary?> = _dashboardSummary.asStateFlow()
 
+    private val _courseSummaries = MutableStateFlow<List<PrepCourseSummary>>(emptyList())
+    val courseSummaries: StateFlow<List<PrepCourseSummary>> = _courseSummaries.asStateFlow()
+
     // Lightweight in-memory caches to keep screen switching fast
+    private var cachedCourseSummaries: List<PrepCourseSummary>? = null
     private var cachedSubjects: List<PrepSubject>? = null
     private var cachedLessonsMeta: List<PrepLessonMeta>? = null
     private var cachedChapters: List<PrepSyllabusChapter>? = null
@@ -119,6 +124,7 @@ class PrepRepository(
             client.newCall(reqBuilder.build()).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     Log.w("PrepRepository", "GET $url -> HTTP ${resp.code}")
+                    if (resp.code == 401) authRepository.onUnauthorized()
                     return null
                 }
                 val body = resp.body?.string().orEmpty()
@@ -147,6 +153,7 @@ class PrepRepository(
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     Log.w("PrepRepository", "RPC $fnName -> HTTP ${resp.code}")
+                    if (resp.code == 401) authRepository.onUnauthorized()
                     null
                 } else {
                     resp.body?.string()
@@ -204,8 +211,26 @@ class PrepRepository(
     suspend fun refreshDashboardSummary(): PrepDashboardSummary? = withContext(Dispatchers.IO) {
         val raw = postRpc("prep_dashboard_summary") ?: return@withContext _dashboardSummary.value
         val parsed = runCatching { json.decodeFromString<PrepDashboardSummary>(raw) }.getOrNull()
-        if (parsed != null) _dashboardSummary.value = parsed
+        if (parsed != null) {
+            _dashboardSummary.value = parsed
+            if (parsed.courses.isNotEmpty()) {
+                cachedCourseSummaries = parsed.courses
+                _courseSummaries.value = parsed.courses
+            }
+        }
         parsed
+    }
+
+    suspend fun getCourseSummaries(forceRefresh: Boolean = false): List<PrepCourseSummary> = withContext(Dispatchers.IO) {
+        if (!forceRefresh) cachedCourseSummaries?.let { return@withContext it }
+        val url = "${baseUrl()}/rest/v1/prep_course_summaries?select=*&order=order_index.asc"
+        val raw = getRequest(url)?.first ?: return@withContext cachedCourseSummaries.orEmpty()
+        val list = runCatching { json.decodeFromString<List<PrepCourseSummary>>(raw) }.getOrDefault(emptyList())
+        if (list.isNotEmpty()) {
+            cachedCourseSummaries = list
+            _courseSummaries.value = list
+        }
+        list
     }
 
     // -------------------------------------------------------

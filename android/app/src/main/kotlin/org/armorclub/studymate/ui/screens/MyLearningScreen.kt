@@ -160,10 +160,8 @@ fun MyLearningScreen(
 
             rows.isEmpty() -> EmptyState(
                 icon = Icons.Outlined.Explore,
-                title = "No courses yet",
-                body = "Once an enrollment is approved, the course shows up here with your progress.",
-                actionText = "Browse courses",
-                onAction = onBrowseCourses,
+                title = "No courses assigned",
+                body = "Video courses are only visible once assigned to your account by an administrator.",
                 modifier = Modifier.fillMaxSize()
             )
 

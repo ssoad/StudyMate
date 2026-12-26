@@ -9,7 +9,6 @@ import {
   Download,
   Flame,
   Layers,
-  PlayCircle,
   Quote,
   Smartphone,
   Sparkles,
@@ -20,8 +19,6 @@ import { MarketingShell } from '../components/marketing/MarketingShell';
 import { PricingCardsSection } from '../components/marketing/PricingCardsSection';
 import { buttonClass } from '../components/Button';
 import { APK_URL, detectPlatform, useAndroidRelease } from '../lib/appRelease';
-import { dataService, type Course } from '../lib/dataService';
-import { formatTaka } from '../lib/paymentAccounts';
 import { prepService } from '../lib/prepService';
 import {
   DEFAULT_MARKETING_CONFIG,
@@ -51,12 +48,12 @@ const BENTO_FEATURES = [
     body: 'Instant answer grading, rich explanations, negative-mark exam simulation (-0.25), Speed Drills, and automatic Mistake Recovery queues.',
   },
   {
-    icon: PlayCircle,
-    slug: 'video-courses',
+    icon: Layers,
+    slug: 'library',
     tone: 'text-amber-600 dark:text-amber-400 bg-amber-500/12',
-    badge: 'Web + Mobile',
-    title: 'HD Video Courses & Lecture Notes',
-    body: 'Structured video cohorts with chapter-wise PDFs, timestamps, bookmarks, and seamless resume positions across devices.',
+    badge: '397+ Past Papers',
+    title: 'Syllabus & Topic Frequency Heatmaps',
+    body: 'Track high-yield topics empirically weighted from 358+ real past exam papers so you revise what examiners actually ask.',
   },
   {
     icon: BookOpen,
@@ -110,7 +107,6 @@ export function Landing() {
   const [plans, setPlans] = useState<PricingPlan[]>(DEFAULT_PRICING_PLANS);
   const [cycle, setCycle] = useState<BillingCycle>(DEFAULT_MARKETING_CONFIG.default_cycle);
   const [summary, setSummary] = useState<PrepDashboardSummary | null>(null);
-  const [courses, setCourses] = useState<Course[]>([]);
   const [previewTab, setPreviewTab] = useState<'plan' | 'practice' | 'library'>('plan');
 
   useEffect(() => {
@@ -121,7 +117,6 @@ export function Landing() {
       setCycle(loadedConfig.default_cycle || 'quarterly');
     });
     prepService.getDashboardSummary().then((s) => setSummary(s));
-    dataService.getCourses().then((list) => setCourses(list.slice(0, 3)));
   }, []);
 
   const statsStrip = [
@@ -480,73 +475,6 @@ export function Landing() {
       </section>
 
       {/* ================================================================
-          VIDEO COURSES SPOTLIGHT (REAL COURSES FROM DB)
-      ================================================================ */}
-      {courses.length > 0 && (
-        <section className="border-t border-[var(--border)] bg-[var(--surface)]/45">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-20 space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="space-y-1.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
-                  Instructor-Led Courses
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-main)]">
-                  Structured Video Cohorts
-                </h2>
-              </div>
-              <Link to="/courses" className={buttonClass('secondary', 'sm')}>
-                Browse all courses <ArrowRight size={14} />
-              </Link>
-            </div>
-
-            <div className="grid gap-5 md:grid-cols-3">
-              {courses.map((course) => (
-                <Link
-                  key={course.id}
-                  to={`/courses/${course.id}`}
-                  className="group flex flex-col justify-between rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden hover:border-[var(--primary)]/60 hover:shadow-md transition-all"
-                >
-                  <div>
-                    <div className="aspect-video w-full bg-[var(--surface-hover)] relative overflow-hidden">
-                      {course.thumbnail_url ? (
-                        <img
-                          src={course.thumbnail_url}
-                          alt={course.title}
-                          className="h-full w-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-[var(--text-muted)]">
-                          <PlayCircle size={36} />
-                        </div>
-                      )}
-                      {course.category && (
-                        <span className="absolute left-3 top-3 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                          {course.category}
-                        </span>
-                      )}
-                    </div>
-                    <div className="p-5 space-y-2">
-                      <h3 className="text-base font-bold text-[var(--text-main)] group-hover:text-[var(--primary)] line-clamp-2">
-                        {course.title}
-                      </h3>
-                      <p className="text-xs text-[var(--text-muted)] line-clamp-2">{course.description}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-[var(--border)] px-5 py-3.5 text-xs">
-                    <span className="font-bold text-sm text-[var(--text-main)]">
-                      {(course.price ?? 0) > 0 ? formatTaka(course.price ?? 0) : 'Free Access'}
-                    </span>
-                    <span className="font-semibold text-[var(--primary)]">View curriculum →</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ================================================================
           TESTIMONIALS & ACCESSIBLE FAQ PREVIEW
       ================================================================ */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-24 space-y-16">
@@ -627,7 +555,7 @@ export function Landing() {
               Ready to organize every study sitting?
             </h2>
             <p className="text-sm sm:text-base text-[var(--text-muted)]">
-              Create your free account in 10 seconds, pick an official roadmap or video cohort, and start Day 1 today.
+              Create your free account in 10 seconds, pick an official roadmap or daily practice track, and start Day 1 today.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">

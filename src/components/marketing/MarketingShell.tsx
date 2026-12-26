@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Download, GraduationCap, Menu, Sparkles, X } from 'lucide-react';
 import { APK_URL, useAndroidRelease } from '../../lib/appRelease';
 import type { SiteMarketingConfig } from '../../lib/pricingService';
+import { useCanSeeVideoCourses } from '../../lib/access';
 import { useAuthStore } from '../../store/authStore';
 import { buttonClass } from '../Button';
 import { ThemeToggle } from '../ThemeToggle';
@@ -13,16 +14,19 @@ interface MarketingShellProps {
   promoDismissible?: boolean;
 }
 
-const NAV_LINKS = [
+const BASE_NAV_LINKS = [
   { label: 'Features', to: '/features' },
   { label: 'Study Plans', to: '/study-plan' },
-  { label: 'Courses', to: '/courses' },
   { label: 'Pricing', to: '/pricing' },
   { label: 'FAQ', to: '/faq' },
 ];
 
 export function MarketingShell({ config, children }: MarketingShellProps) {
   const { user, role } = useAuthStore();
+  const canSeeVideoCourses = useCanSeeVideoCourses();
+  const navLinks = canSeeVideoCourses
+    ? [BASE_NAV_LINKS[0], BASE_NAV_LINKS[1], { label: 'Courses', to: '/courses' }, BASE_NAV_LINKS[2], BASE_NAV_LINKS[3]]
+    : BASE_NAV_LINKS;
   const { pathname } = useLocation();
   const release = useAndroidRelease();
 
@@ -114,7 +118,7 @@ export function MarketingShell({ config, children }: MarketingShellProps) {
             </Link>
 
             <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
-              {NAV_LINKS.map((item) => {
+              {navLinks.map((item) => {
                 const isCur = pathname === item.to || (item.to !== '/' && pathname.startsWith(`${item.to}/`));
                 return (
                   <Link
@@ -177,7 +181,7 @@ export function MarketingShell({ config, children }: MarketingShellProps) {
               aria-label="Mobile"
               className="border-t border-[var(--border)] bg-[var(--surface)] px-4 py-4 md:hidden space-y-1.5"
             >
-              {NAV_LINKS.map((item) => {
+              {navLinks.map((item) => {
                 const isCur = pathname === item.to;
                 return (
                   <Link
@@ -230,7 +234,7 @@ export function MarketingShell({ config, children }: MarketingShellProps) {
                 <span className="font-bold text-base">StudyMate</span>
               </Link>
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                Complete IT, Bank, BPSC & Govt recruitment exam workspace for Bangladesh — daily roadmaps, verified MCQ & written banks, video courses, and Android companion app.
+                Complete IT, Bank, BPSC & Govt recruitment exam workspace for Bangladesh — daily roadmaps, verified MCQ & written banks, and Android companion app.
               </p>
               {release && (
                 <a
@@ -249,7 +253,9 @@ export function MarketingShell({ config, children }: MarketingShellProps) {
               <ul className="space-y-2 text-sm">
                 <li><Link to="/features" className="text-[var(--text-muted)] hover:text-[var(--text-main)]">All Features</Link></li>
                 <li><Link to="/study-plan" className="text-[var(--text-muted)] hover:text-[var(--text-main)]">21 Study Plans</Link></li>
-                <li><Link to="/courses" className="text-[var(--text-muted)] hover:text-[var(--text-main)]">Video Courses</Link></li>
+                {canSeeVideoCourses && (
+                  <li><Link to="/courses" className="text-[var(--text-muted)] hover:text-[var(--text-main)]">Video Courses</Link></li>
+                )}
                 <li><Link to="/login" className="text-[var(--text-muted)] hover:text-[var(--text-main)]">Practice Bank & Mocks</Link></li>
               </ul>
             </div>
@@ -285,6 +291,8 @@ export function MarketingShell({ config, children }: MarketingShellProps) {
               <Link to="/features" className="hover:text-[var(--text-main)]">Features</Link>
               <Link to="/pricing" className="hover:text-[var(--text-main)]">Pricing</Link>
               <Link to="/faq" className="hover:text-[var(--text-main)]">FAQ</Link>
+              <Link to="/privacy" className="hover:text-[var(--text-main)]">Privacy</Link>
+              <Link to="/delete-account" className="hover:text-[var(--text-main)]">Delete account</Link>
             </div>
           </div>
         </div>

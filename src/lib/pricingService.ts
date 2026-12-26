@@ -130,7 +130,6 @@ export const DEFAULT_PRICING_PLANS: PricingPlan[] = [
       { text: 'Daily progress tracking & streak sync', included: true },
       { text: 'Community Forum & Open Job Circulars', included: true },
       { text: 'Unlimited timed mocks & mistake recovery', included: false },
-      { text: 'Full video course cohorts & PDF downloads', included: false },
     ],
     is_featured: false,
     is_active: true,
@@ -169,7 +168,7 @@ export const DEFAULT_PRICING_PLANS: PricingPlan[] = [
     id: 'default-complete-batch',
     slug: 'complete-batch',
     name: 'All-Access Batch',
-    tagline: 'Everything in Pro plus handwritten PDFs, written evaluation & mock reviews. Video courses are sold separately.',
+    tagline: 'Everything in Pro plus handwritten PDFs, written evaluation & mock reviews.',
     badge_text: 'COMPLETE BUNDLE',
     currency: '৳',
     price_monthly: 790,
@@ -201,7 +200,7 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
   hero_badge: '2026 IT & Govt Job Preparation · Web + Android',
   hero_title: 'Everything you need to crack Bangladesh IT & Govt exams.',
   hero_subtitle:
-    'Structured 120-day daily roadmaps, 20,000+ verified MCQs, written guides, viva cards and offline Android sync in one clean workspace, plus video courses you can enroll in separately.',
+    'Structured 120-day daily roadmaps, 20,000+ verified MCQs, written guides, viva cards, and offline Android sync in one clean workspace.',
   hero_primary_cta_label: 'Start Free Preparation',
   hero_primary_cta_href: '/login?mode=signup',
   hero_secondary_cta_label: 'Explore Features',
@@ -251,13 +250,8 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
       values: { 'free-starter': 'Sample chapters', 'pro-exam-sprint': true, 'complete-batch': true },
     },
     {
-      category: 'Video Courses',
-      feature: 'HD Video Courses, Handouts & Timestamped Notes',
-      values: { 'free-starter': 'Free preview', 'pro-exam-sprint': 'Sold separately', 'complete-batch': 'Sold separately' },
-    },
-    {
       category: 'Platform',
-      feature: 'Android Native App Offline Video & Lesson Sync',
+      feature: 'Android Native App Offline Lesson Sync',
       values: { 'free-starter': true, 'pro-exam-sprint': true, 'complete-batch': true },
     },
   ],
@@ -293,7 +287,7 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
     {
       category: 'Pricing & Payments',
       q: 'How do I pay and activate a plan?',
-      a: 'Select your preferred tier or video course, pay via bKash, Nagad, or Bank transfer shown in checkout, and submit your Transaction ID (TrxID). Admins verify requests quickly and unlock full access.',
+      a: 'Select your preferred tier, pay via bKash, Nagad, or Bank transfer shown in checkout, and submit your Transaction ID (TrxID). Admins verify requests quickly and unlock full access.',
     },
     {
       category: 'Pricing & Payments',
@@ -308,7 +302,7 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
     {
       category: 'Android App & Offline',
       q: 'Does my progress sync between the Web app and Android APK?',
-      a: 'Yes. Signing in with the same account syncs your active Study Plan, completed sittings, MCQ accuracy, bookmarks, video resume positions, and Viva mastery in real time.',
+      a: 'Yes. Signing in with the same account syncs your active Study Plan, completed sittings, MCQ accuracy, bookmarks, and Viva mastery in real time.',
     },
   ],
   support_email: 'support@armorclub.org',

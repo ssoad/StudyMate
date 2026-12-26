@@ -215,9 +215,9 @@ fun DocumentReaderScreen(
                         CircularProgressIndicator(color = AppTheme.colors.primary)
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Loading document...",
-                            color = AppTheme.colors.textSecondary,
-                            fontSize = 13.sp
+                            text = "Loading document…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppTheme.colors.textSecondary
                         )
                     }
                 }
@@ -229,19 +229,27 @@ fun DocumentReaderScreen(
                         Icon(
                             imageVector = Icons.Default.PictureAsPdf,
                             contentDescription = null,
-                            tint = Color.Red.copy(alpha = 0.8f),
+                            tint = AppTheme.colors.textMuted,
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
+                            text = "Couldn't open this document",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = AppTheme.colors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
                             text = errorMessage ?: "",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = AppTheme.colors.textSecondary,
-                            fontSize = 14.sp
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                        androidx.compose.material3.Button(onClick = openInExternalViewer) {
-                            Text("Open via Browser / External Viewer")
-                        }
+                        org.armorclub.studymate.ui.components.PrimaryButton(
+                            text = "Open in another app",
+                            onClick = openInExternalViewer
+                        )
                     }
                 }
                 isPdf -> {
@@ -269,15 +277,14 @@ fun DocumentReaderScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(Color(0xFFE2E8F0))
+                                            .background(AppTheme.colors.surface)
                                             .padding(vertical = 4.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "Page ${index + 1} of $pageCount",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF475569)
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = AppTheme.colors.textSecondary
                                         )
                                     }
                                 }

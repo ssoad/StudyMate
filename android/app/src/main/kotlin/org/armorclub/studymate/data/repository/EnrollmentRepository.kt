@@ -55,8 +55,7 @@ class EnrollmentRepository(
                 if (user != null && user.id.isNotBlank()) {
                     fetchRemoteEnrollments(user.id)
                 } else {
-                    // When logged out, clear non-local or keep offline state
-                    loadCachedEnrollments()
+                    _enrollments.value = emptyMap()
                 }
             }
         }
@@ -84,55 +83,40 @@ class EnrollmentRepository(
 
     /**
      * Determines whether the current user has approved, active access to a course.
-     * Web Parity: Admins always have access, free courses are open, paid courses require approved enrollment.
+     * Assigned-only policy: admins or users with an approved enrollment row only.
      */
-    fun isCourseApproved(courseId: String, user: UserProfile?, coursePrice: Double? = 2500.0): Boolean {
-        if (user != null) {
-            val isAdmin = user.role.equals("admin", ignoreCase = true) ||
-                    user.email.equals("admin@studymate.org", ignoreCase = true) ||
-                    user.email.equals("admin@studymate.local", ignoreCase = true)
-            if (isAdmin) return true
-        }
+    fun isCourseApproved(courseId: String, user: UserProfile?, @Suppress("UNUSED_PARAMETER") coursePrice: Double? = 2500.0): Boolean {
+        if (user == null) return false
+        val isAdmin = user.role.equals("admin", ignoreCase = true) ||
+                user.email.equals("admin@studymate.org", ignoreCase = true) ||
+                user.email.equals("admin@studymate.local", ignoreCase = true)
+        if (isAdmin) return true
 
-        // If free course, anyone logged in or guest can access
-        if (coursePrice == null || coursePrice <= 0.0) {
-            return true
-        }
-
-        // Paid course requires approved enrollment
         val enrollment = getEnrollment(courseId)
         return enrollment != null && enrollment.isApproved
     }
 
     /**
-     * Checks if a specific lecture is accessible (either through approved course access or free preview).
+     * Checks if a specific lecture is accessible (strictly admin or approved assignment).
      */
     fun canAccessLesson(
         courseId: String,
-        sectionIndex: Int,
-        lessonIndex: Int,
-        lesson: CourseLesson,
+        @Suppress("UNUSED_PARAMETER") sectionIndex: Int,
+        @Suppress("UNUSED_PARAMETER") lessonIndex: Int,
+        @Suppress("UNUSED_PARAMETER") lesson: CourseLesson,
         user: UserProfile?,
         coursePrice: Double? = 2500.0
-    ): Boolean {
-        if (isCourseApproved(courseId, user, coursePrice)) return true
-        // Free preview rules: first lesson of the course OR lesson explicitly flagged is_preview
-        return lesson.isPreview || (sectionIndex == 0 && lessonIndex == 0)
-    }
+    ): Boolean = isCourseApproved(courseId, user, coursePrice)
 
     /**
      * Checks if course notes or documents can be read/downloaded.
      */
     fun canAccessResource(
         courseId: String,
-        lesson: CourseLesson?,
+        @Suppress("UNUSED_PARAMETER") lesson: CourseLesson?,
         user: UserProfile?,
         coursePrice: Double? = 2500.0
-    ): Boolean {
-        if (isCourseApproved(courseId, user, coursePrice)) return true
-        if (lesson != null && lesson.isPreview) return true
-        return false
-    }
+    ): Boolean = isCourseApproved(courseId, user, coursePrice)
 
     /**
      * Active payment methods for a course: the course's own methods if it has any,
@@ -183,8 +167,11 @@ class EnrollmentRepository(
                 val body = resp.body?.string()
                 if (!body.isNullOrBlank()) {
                     val list: List<CourseEnrollment> = json.decodeFromString(body)
-                    val map = _enrollments.value.toMutableMap()
+                    val map = mutableMapOf<String, CourseEnrollment>()
                     val editor = prefs.edit()
+                    for (key in prefs.all.keys) {
+                        if (key.startsWith("enrollment_")) editor.remove(key)
+                    }
                     for (item in list) {
                         map[item.courseId] = item
                         editor.putString("enrollment_${item.courseId}", json.encodeToString(item))

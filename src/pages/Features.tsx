@@ -21,6 +21,7 @@ import {
   pricingService,
   type SiteMarketingConfig,
 } from '../lib/pricingService';
+import { useCanSeeVideoCourses } from '../lib/access';
 import { useAuthStore } from '../store/authStore';
 
 interface DeepFeature {
@@ -164,7 +165,11 @@ const DEEP_FEATURES: DeepFeature[] = [
 
 function FeaturesBody({ config }: { config: SiteMarketingConfig }) {
   const { user } = useAuthStore();
+  const canSeeVideoCourses = useCanSeeVideoCourses();
   const release = useAndroidRelease();
+  const features = canSeeVideoCourses
+    ? DEEP_FEATURES
+    : DEEP_FEATURES.filter((f) => f.id !== 'video-courses');
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-16">
@@ -178,7 +183,7 @@ function FeaturesBody({ config }: { config: SiteMarketingConfig }) {
           {config.hero_subtitle}
         </p>
         <div className="flex flex-wrap gap-2 pt-2">
-          {DEEP_FEATURES.map((f) => (
+          {features.map((f) => (
             <a
               key={f.id}
               href={`#${f.id}`}
@@ -192,7 +197,7 @@ function FeaturesBody({ config }: { config: SiteMarketingConfig }) {
 
       {/* Feature Showcases */}
       <div className="space-y-12">
-        {DEEP_FEATURES.map((f, idx) => {
+        {features.map((f, idx) => {
           const Icon = f.icon;
           const reverse = idx % 2 === 1;
           return (

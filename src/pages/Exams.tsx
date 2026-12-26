@@ -820,7 +820,7 @@ export function Exams() {
               Practice, Bank & Mock Exams
             </h1>
             <p className="text-sm text-[var(--text-muted)]">
-              20,398 MCQs & 7,283 written Qs with Focus mode, 358 past papers by organization & year, 39 live mocks, speed drills & mistake recovery.
+              Topic-wise MCQs & written guides with Focus mode, organization & year past papers, timed live mocks, speed drills & mistake recovery.
             </p>
           </div>
 

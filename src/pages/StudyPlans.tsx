@@ -155,7 +155,7 @@ export function StudyPlans() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-14">
+    <div className="w-full min-w-0 space-y-5 pb-14">
       {/* Breadcrumb & Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs sm:text-sm text-[var(--text-muted)]">

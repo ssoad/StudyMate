@@ -4,6 +4,24 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class PrepCourseSummary(
+    val key: String = "",
+    val title: String = "",
+    @SerialName("short_title") val shortTitle: String = "",
+    @SerialName("hero_title") val heroTitle: String = "",
+    val description: String = "",
+    @SerialName("icon_name") val iconName: String = "flame",
+    @SerialName("badge_tone") val badgeTone: String = "warning",
+    @SerialName("is_crash") val isCrash: Boolean = true,
+    @SerialName("show_in_nav") val showInNav: Boolean = true,
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("order_index") val orderIndex: Int = 0,
+    @SerialName("subject_count") val subjectCount: Int = 0,
+    @SerialName("lesson_count") val lessonCount: Int = 0,
+    @SerialName("linked_question_count") val linkedQuestionCount: Int = 0
+)
+
+@Serializable
 data class PrepSubject(
     val id: String = "",
     @SerialName("course_key") val courseKey: String = "learn",
@@ -11,6 +29,7 @@ data class PrepSubject(
     @SerialName("title_en") val titleEn: String = "",
     @SerialName("title_bn") val titleBn: String = "",
     val description: String = "",
+    @SerialName("bank_name") val bankName: String = "",
     @SerialName("order_index") val orderIndex: Int = 0,
     @SerialName("lesson_count") val lessonCount: Int = 0,
     @SerialName("mcq_count") val mcqCount: Int = 0,
@@ -325,10 +344,14 @@ data class PrepDashboardSummary(
     val verifiedMcqsTotal: Int = 0,
     val writtenTotal: Int = 0,
     val papersTotal: Int = 0,
+    val pastPapersTotal: Int = 0,
+    val liveMocksTotal: Int = 0,
     val vivaTotal: Int = 0,
     val digestsTotal: Int = 0,
+    val circularsTotal: Int = 0,
     val openCircularsCount: Int = 0,
     val officialPlansCount: Int = 0,
+    val courses: List<PrepCourseSummary> = emptyList(),
     val lessonsRead: Int = 0,
     val mcqSolved: Int = 0,
     val mcqCorrect: Int = 0,

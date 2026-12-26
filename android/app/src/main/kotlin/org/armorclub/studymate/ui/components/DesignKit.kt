@@ -38,6 +38,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,10 +71,11 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    loading: Boolean = false
 ) {
     Button(
-        onClick = onClick,
+        onClick = { if (!loading) onClick() },
         enabled = enabled,
         modifier = modifier.heightIn(min = ButtonHeight),
         shape = RoundedCornerShape(Radius.control),
@@ -83,7 +87,72 @@ fun PrimaryButton(
             disabledContentColor = AppTheme.colors.textMuted
         ),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
-    ) { ButtonContent(text, icon) }
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                color = AppTheme.colors.onPrimaryButton,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(18.dp)
+            )
+        } else {
+            ButtonContent(text, icon)
+        }
+    }
+}
+
+/**
+ * "Continue with Google": neutral bordered button with the multi-colour G mark,
+ * laid out per Google's sign-in branding (mark left of centred label).
+ */
+@Composable
+fun GoogleSignInButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    text: String = "Continue with Google",
+    enabled: Boolean = true,
+    loading: Boolean = false
+) {
+    OutlinedButton(
+        onClick = { if (!loading) onClick() },
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 48.dp),
+        shape = RoundedCornerShape(Radius.control),
+        contentPadding = ButtonPadding,
+        border = BorderStroke(1.dp, AppTheme.colors.cardBorder),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = AppTheme.colors.cardBackground,
+            contentColor = AppTheme.colors.textPrimary,
+            disabledContainerColor = AppTheme.colors.cardBackground,
+            disabledContentColor = AppTheme.colors.textMuted
+        )
+    ) {
+        if (loading) {
+            CircularProgressIndicator(color = AppTheme.colors.textSecondary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+        } else {
+            Image(
+                painter = painterResource(org.armorclub.studymate.R.drawable.ic_google_logo),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Centered "or" separator between alternative actions, with hairlines either side. */
+@Composable
+fun OrDivider(text: String = "or", modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(1.dp).background(AppTheme.colors.divider))
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = AppTheme.colors.textMuted,
+            modifier = Modifier.padding(horizontal = Spacing.sm)
+        )
+        Box(Modifier.weight(1f).height(1.dp).background(AppTheme.colors.divider))
+    }
 }
 
 /** Default button: bordered, neutral. */

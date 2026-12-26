@@ -14,6 +14,7 @@ RUN mkdir -p /app/storage
 COPY package.json ./
 COPY dist ./dist
 COPY server.js ./server.js
+COPY circularSync.js ./circularSync.js
 
 EXPOSE 5173
 

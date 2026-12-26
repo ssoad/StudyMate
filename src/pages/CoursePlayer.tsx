@@ -226,11 +226,11 @@ export function CoursePlayer() {
       return;
     }
 
-    if (!isAdmin && data.price && data.price > 0) {
+    if (!isAdmin) {
       const enrollment = await dataService.getCourseEnrollment(cId, user.id);
       if (!enrollment || enrollment.status !== 'approved') {
-        addToast('You must have an approved enrollment to access the course classroom.', 'error');
-        navigate(`/courses/${cId}`);
+        addToast('This video course is restricted to assigned students.', 'error');
+        navigate('/', { replace: true });
         return;
       }
     }

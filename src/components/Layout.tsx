@@ -10,10 +10,16 @@ import { InstallAppModal } from './InstallAppModal';
 import { RedeemDialog } from './PremiumGate';
 
 export function Layout() {
-  const { isCollapsed } = useSidebarStore();
+  const { isCollapsed, isReadingFocus, setReadingFocus } = useSidebarStore();
   const { isSearchOpen, isInstallOpen, closeSearch, closeInstall, toggleSearch } = useAppModalStore();
   const location = useLocation();
   const isPlayerPage = location.pathname.includes('/learn');
+
+  useEffect(() => {
+    if (!location.pathname.startsWith('/library') && isReadingFocus) {
+      setReadingFocus(false);
+    }
+  }, [location.pathname, isReadingFocus, setReadingFocus]);
 
   // Global Cmd+K / Ctrl+K keyboard shortcut for Spotlight Search
   useEffect(() => {
@@ -28,7 +34,11 @@ export function Layout() {
   }, [toggleSearch]);
 
   return (
-    <div className={`sidebar-shell ${isCollapsed ? 'sidebar-collapsed' : ''} ${isPlayerPage ? 'player-mode' : ''}`}>
+    <div
+      className={`sidebar-shell ${isCollapsed ? 'sidebar-collapsed' : ''} ${
+        isPlayerPage ? 'player-mode' : ''
+      } ${isReadingFocus ? 'reading-focus-mode' : ''}`}
+    >
       <Navbar />
       <main className={`main-content animate-fade-in ${isPlayerPage ? 'player-main' : ''}`}>
         <Outlet />

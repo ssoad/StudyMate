@@ -26,12 +26,14 @@ import {
 } from '../components/prep/PrepCommandWidgets';
 import { dataService, type Course, type UserCourseProgress } from '../lib/dataService';
 import { daysUntilDate, studyPlanService, type ExamStage, type PlanDay } from '../lib/studyPlans';
+import { useCanSeeVideoCourses } from '../lib/access';
 import { useAuthStore } from '../store/authStore';
 import { useAppModalStore } from '../store/appModalStore';
 import { useToastStore } from '../store/toastStore';
 
 export function Dashboard() {
   const { summary: prepSummary, liveExams } = usePrepDashboardSummary();
+  const canSeeVideoCourses = useCanSeeVideoCourses();
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { openSearch } = useAppModalStore();
@@ -177,7 +179,7 @@ export function Dashboard() {
   const studyPlanPercent = totalPlanDays > 0 ? Math.round((completedDaysCount / totalPlanDays) * 100) : 0;
 
   return (
-    <div className="flex flex-col gap-6 sm:gap-8 animate-fade-in pb-12 max-w-7xl mx-auto">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-fade-in pb-12 w-full">
       {/* 1. WELCOME & ACTION BAR */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-7 rounded-3xl border border-[var(--border)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--surface-hover)] shadow-sm">
         <div className="space-y-1">
@@ -220,11 +222,13 @@ export function Dashboard() {
               Practice Hub
             </Button>
           </Link>
-          <Link to="/courses">
-            <Button size="sm" variant="secondary" icon={<PlayCircle size={15} />}>
-              Video Courses
-            </Button>
-          </Link>
+          {canSeeVideoCourses && (
+            <Link to="/courses">
+              <Button size="sm" variant="secondary" icon={<PlayCircle size={15} />}>
+                Video Courses
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -265,10 +269,10 @@ export function Dashboard() {
         <div className="p-4 sm:p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] transition-all shadow-xs space-y-2 group">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              MCQs & Courses
+              {canSeeVideoCourses ? 'MCQs & Courses' : 'MCQs Solved'}
             </span>
             <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
-              <PlayCircle size={16} />
+              {canSeeVideoCourses ? <PlayCircle size={16} /> : <Target size={16} />}
             </div>
           </div>
           {loading ? (
@@ -282,7 +286,9 @@ export function Dashboard() {
             </div>
           )}
           <p className="text-[11px] text-[var(--text-muted)] truncate">
-            {enrolledCount} video course{enrolledCount !== 1 ? 's' : ''} · {completedLessonsCount} lecture{completedLessonsCount !== 1 ? 's' : ''}
+            {canSeeVideoCourses
+              ? `${enrolledCount} video course${enrolledCount !== 1 ? 's' : ''} · ${completedLessonsCount} lecture${completedLessonsCount !== 1 ? 's' : ''}`
+              : `${prepSummary?.examAttemptsCount ?? 0} mock exam${(prepSummary?.examAttemptsCount ?? 0) === 1 ? '' : 's'} completed`}
           </p>
         </div>
 

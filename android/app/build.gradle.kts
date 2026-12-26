@@ -13,8 +13,13 @@ android {
     applicationId = "org.armorclub.studymate"
     minSdk = 26
     targetSdk = 36
-    versionCode = 8
-    versionName = "1.1.6"
+    versionCode = 9
+    versionName = "1.1.7"
+    // Google Play build: ./gradlew :app:bundleRelease -Pplay=true
+    // Play doesn't allow selling digital content outside Play Billing, so that build has no
+    // payment forms, prices, plan sheets or redeem codes. The website APK keeps them.
+    val playBuild = (project.findProperty("play") as String?)?.toBoolean() ?: false
+    buildConfigField("boolean", "PLAY_BUILD", playBuild.toString())
   }
 
   // Release signing comes from android/keystore.properties (gitignored),

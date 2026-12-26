@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,12 +51,22 @@ class AuthRepository(
         val token = prefs.getString("access_token", null)
         val email = prefs.getString("user_email", null)
         val id = prefs.getString("user_id", null)
-        val fullName = prefs.getString("user_name", "StudyMate Student") ?: "StudyMate Student"
+        val fullName = prefs.getString("user_name", "NiyogNest Student") ?: "NiyogNest Student"
         val role = prefs.getString("user_role", "student") ?: "student"
         val points = prefs.getInt("user_points", 120)
 
         // Security check: Clean any legacy demo credentials in release production builds
         if (!BuildConfig.DEBUG && (id == "demo-student-id-001" || id == "offline-demo-id" || token == "demo_token_offline" || token == "offline_demo_token" || email == "demo@studymate.org")) {
+            prefs.edit().clear().apply()
+            _currentUser.value = null
+            _isLoggedIn.value = false
+            return
+        }
+
+        // A token past its expiry can't be used or refreshed: start signed out instead of
+        // showing a signed-in shell whose every request fails with 401.
+        if (!token.isNullOrBlank() && isExpired(token)) {
+            Log.i("AuthRepository", "Stored session expired; signing out")
             prefs.edit().clear().apply()
             _currentUser.value = null
             _isLoggedIn.value = false
@@ -278,6 +290,32 @@ class AuthRepository(
         }
     }
 
+    /** Permanently deletes the signed-in account on the server, then signs out. Returns an error message, or null. */
+    suspend fun deleteAccount(): String? = withContext(Dispatchers.IO) {
+        val token = getAuthToken() ?: return@withContext "Sign in first"
+        try {
+            val baseUrl = courseRepository.getBaseUrl().trimEnd('/')
+            val request = Request.Builder()
+                .url("$baseUrl/api/account/delete")
+                .post("""{"confirm":"DELETE"}""".toRequestBody("application/json".toMediaType()))
+                .addHeader("Authorization", "Bearer $token")
+                .build()
+            httpClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    val msg = runCatching {
+                        json.parseToJsonElement(resp.body?.string().orEmpty())
+                            .jsonObject["error"]?.jsonPrimitive?.content
+                    }.getOrNull()
+                    return@withContext msg ?: "Couldn't delete your account (code ${resp.code})"
+                }
+            }
+            withContext(Dispatchers.Main) { signOut() }
+            null
+        } catch (e: Exception) {
+            "Couldn't delete your account: ${e.localizedMessage ?: "network error"}"
+        }
+    }
+
     fun signOut() {
         prefs.edit().clear().apply()
         _currentUser.value = null
@@ -286,6 +324,62 @@ class AuthRepository(
 
     fun getAuthToken(): String? {
         return prefs.getString("access_token", null)
+    }
+
+    /** Seconds since epoch when [token] expires, from its JWT `exp` claim; null if it has none. */
+    private fun expiryOf(token: String): Long? = try {
+        val part = token.split('.').getOrNull(1) ?: return null
+        val payload = String(android.util.Base64.decode(part, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP))
+        json.parseToJsonElement(payload).let { el ->
+            (el as? kotlinx.serialization.json.JsonObject)?.get("exp")
+                ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() }
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun isExpired(token: String): Boolean =
+        expiryOf(token)?.let { System.currentTimeMillis() / 1000 >= it } ?: false
+
+    /**
+     * Swaps a still-valid token for a fresh one (server: grant_type=refresh_token), so an
+     * active student never hits the 30-day expiry. Returns the new token, or null.
+     */
+    private fun renewToken(token: String): String? = try {
+        val baseUrl = courseRepository.getBaseUrl().trimEnd('/')
+        val body = buildJsonObject { put("refresh_token", token) }.toString()
+        val request = Request.Builder()
+            .url("$baseUrl/auth/v1/token?grant_type=refresh_token")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .addHeader("Content-Type", "application/json")
+            .addHeader("apikey", BundledCourses.SUPABASE_ANON_KEY)
+            .build()
+        httpClient.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return@use null
+            json.decodeFromString<AuthTokenResponse>(resp.body?.string().orEmpty()).accessToken
+        }?.also { fresh ->
+            prefs.edit().putString("access_token", fresh).apply()
+            Log.i("AuthRepository", "Session renewed")
+        }
+    } catch (e: Exception) {
+        Log.w("AuthRepository", "Session renew skipped: ${e.message}")
+        null
+    }
+
+    private val sessionScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    @Volatile private var lastUnauthorizedCheck = 0L
+
+    /**
+     * Called by data repositories when the server answers 401 to a signed-in request.
+     * Re-validates the session (at most once a minute); if the server rejects it, the
+     * user is signed out so screens show the sign-in prompt instead of empty lists.
+     */
+    fun onUnauthorized() {
+        if (!_isLoggedIn.value) return
+        val now = System.currentTimeMillis()
+        if (now - lastUnauthorizedCheck < 60_000) return
+        lastUnauthorizedCheck = now
+        sessionScope.launch { validateSession() }
     }
 
     /**
@@ -297,12 +391,20 @@ class AuthRepository(
     suspend fun validateSession() = withContext(Dispatchers.IO) {
         val token = getAuthToken()
         if (token.isNullOrBlank() || token == "offline_demo_token" || token == "demo_token_offline") return@withContext
+        if (isExpired(token)) {
+            Log.i("AuthRepository", "Stored session expired; signing out")
+            withContext(Dispatchers.Main) { signOut() }
+            return@withContext
+        }
+        // Renew quietly once fewer than 10 days are left.
+        val left = expiryOf(token)?.minus(System.currentTimeMillis() / 1000)
+        val current = if (left != null && left < 10L * 24 * 3600) renewToken(token) ?: token else token
         try {
             val baseUrl = courseRepository.getBaseUrl().trimEnd('/')
             val request = Request.Builder()
                 .url("$baseUrl/auth/v1/user")
                 .get()
-                .addHeader("Authorization", "Bearer $token")
+                .addHeader("Authorization", "Bearer $current")
                 .build()
             httpClient.newCall(request).execute().use { resp ->
                 if (resp.code == 401) {

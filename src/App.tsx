@@ -12,6 +12,8 @@ const Dashboard = named(() => import('./pages/Dashboard'), 'Dashboard');
 const Features = named(() => import('./pages/Features'), 'Features');
 const Pricing = named(() => import('./pages/Pricing'), 'Pricing');
 const Faq = named(() => import('./pages/Faq'), 'Faq');
+const Privacy = named(() => import('./pages/Privacy'), 'Privacy');
+const DeleteAccount = named(() => import('./pages/DeleteAccount'), 'DeleteAccount');
 const StudyPlans = named(() => import('./pages/StudyPlans'), 'StudyPlans');
 const StudyPlanDetail = named(() => import('./pages/StudyPlanDetail'), 'StudyPlanDetail');
 const StudyPlanDayWorkspace = named(() => import('./pages/StudyPlanDayWorkspace'), 'StudyPlanDayWorkspace');
@@ -43,7 +45,7 @@ const BackgroundEvaluator = lazy(() => import('./components/BackgroundEvaluator'
 
 import { hasSupabaseKeys, supabase } from './lib/supabase';
 import { useAuthStore, roleFor } from './store/authStore';
-import { useAccessStore } from './lib/access';
+import { useAccessStore, useCourseAccessStore } from './lib/access';
 import { useThemeStore } from './store/themeStore';
 
 function LoginRedirect() {
@@ -76,13 +78,16 @@ function RequireAuth({ children, admin = false }: { children: ReactNode; admin?:
 }
 
 function App() {
-  const { user, ready, setAuth } = useAuthStore();
+  const { user, role, ready, setAuth } = useAuthStore();
   const refreshAccess = useAccessStore((s) => s.refresh);
+  const refreshCourseAccess = useCourseAccessStore((s) => s.refresh);
 
-  // Premium access (level, subscriptions, feature rules) follows the signed-in user.
+  // Premium access & private video-course visibility follow the signed-in user.
   useEffect(() => {
-    if (ready && hasSupabaseKeys()) refreshAccess();
-  }, [ready, user?.id, refreshAccess]);
+    if (!ready || !hasSupabaseKeys()) return;
+    refreshAccess();
+    refreshCourseAccess(user?.id, role === 'admin');
+  }, [ready, user?.id, role, refreshAccess, refreshCourseAccess]);
   const { isDark } = useThemeStore();
   const isConfigured = hasSupabaseKeys();
 
@@ -162,6 +167,12 @@ function App() {
               {user && <Route index element={<Dashboard />} />}
             </Route>
             <Route path="/landing" element={<Landing />} />
+            <Route path="/privacy" element={user ? <Layout /> : <Privacy />}>
+              {user && <Route index element={<Privacy />} />}
+            </Route>
+            <Route path="/delete-account" element={user ? <Layout /> : <DeleteAccount />}>
+              {user && <Route index element={<DeleteAccount />} />}
+            </Route>
             <Route path="/features" element={user ? <Layout /> : <Features />}>
               {user && <Route index element={<Features />} />}
             </Route>
@@ -174,8 +185,6 @@ function App() {
 
             {/* Public pages: landing-page look when signed out, sidebar app when signed in. */}
             <Route element={<PublicLayout />}>
-              <Route path="/courses" element={<Courses />} />
-              <Route path="/courses/:id" element={<CourseOverview />} />
               {/* Study plans: browsing, public plans and share links work signed out. */}
               <Route path="/study-plan" element={<StudyPlans />} />
               <Route path="/study-plan/join/:code" element={<StudyPlanJoin />} />
@@ -184,8 +193,10 @@ function App() {
             </Route>
 
             <Route element={<Layout />}>
-              {/* The player gates individual lessons itself (free preview vs enrolled). */}
-              <Route path="/courses/:id/learn" element={<CoursePlayer />} />
+              {/* Video courses are strictly limited to admins and assigned students. */}
+              <Route path="/courses" element={<RequireAuth><Courses /></RequireAuth>} />
+              <Route path="/courses/:id" element={<RequireAuth><CourseOverview /></RequireAuth>} />
+              <Route path="/courses/:id/learn" element={<RequireAuth><CoursePlayer /></RequireAuth>} />
 
               {/* Signed-in students */}
               <Route path="/study-plan/new" element={<RequireAuth><StudyPlanEditor /></RequireAuth>} />

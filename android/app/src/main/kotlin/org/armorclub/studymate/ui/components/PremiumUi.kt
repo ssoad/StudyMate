@@ -1,5 +1,7 @@
 package org.armorclub.studymate.ui.components
 
+import org.armorclub.studymate.util.StoreRules
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -131,15 +133,18 @@ fun PremiumBanner(feature: String, modifier: Modifier = Modifier) {
             Text(preview, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
         }
         Text(
-            "Upgrade to ${AccessLevels.label(needed)} to unlock everything here.",
+            if (StoreRules.canSell) "Upgrade to ${AccessLevels.label(needed)} to unlock everything here."
+            else "Members get everything here.",
             style = MaterialTheme.typography.bodySmall,
             color = c.textSecondary,
             modifier = Modifier.padding(top = 2.dp)
         )
-        Spacer(Modifier.height(Spacing.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            PrimaryButton("See plans", onClick = { repo.showUpgrade() })
-            SecondaryButton("Redeem code", icon = Icons.Outlined.CardGiftcard, onClick = { repo.showRedeem() })
+        if (StoreRules.canSell) {
+            Spacer(Modifier.height(Spacing.sm))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                PrimaryButton("See plans", onClick = { repo.showUpgrade() })
+                SecondaryButton("Redeem code", icon = Icons.Outlined.CardGiftcard, onClick = { repo.showRedeem() })
+            }
         }
     }
 }
@@ -157,7 +162,8 @@ fun PremiumLock(feature: String, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(Spacing.sm))
         Text(
-            "${rule?.label ?: "This section"} is a ${AccessLevels.label(rule?.requiredLevel ?: 1)} feature",
+            if (StoreRules.canSell) "${rule?.label ?: "This section"} is a ${AccessLevels.label(rule?.requiredLevel ?: 1)} feature"
+            else "${rule?.label ?: "This section"} is for members",
             style = MaterialTheme.typography.titleMedium,
             color = c.textPrimary,
             textAlign = TextAlign.Center
@@ -165,10 +171,12 @@ fun PremiumLock(feature: String, modifier: Modifier = Modifier) {
         rule?.description?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, textAlign = TextAlign.Center)
         }
-        Spacer(Modifier.height(Spacing.md))
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            PrimaryButton("See plans", onClick = { repo.showUpgrade() })
-            SecondaryButton("Redeem code", onClick = { repo.showRedeem() })
+        if (StoreRules.canSell) {
+            Spacer(Modifier.height(Spacing.md))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                PrimaryButton("See plans", onClick = { repo.showUpgrade() })
+                SecondaryButton("Redeem code", onClick = { repo.showRedeem() })
+            }
         }
     }
 }
@@ -176,6 +184,7 @@ fun PremiumLock(feature: String, modifier: Modifier = Modifier) {
 /** Hosts the Upgrade and Redeem sheets once for the whole app. */
 @Composable
 fun PremiumSheetsHost(enrollmentRepository: EnrollmentRepository) {
+    if (!StoreRules.canSell) return
     val repo = AccessRepository.instance ?: return
     val sheet by repo.sheet.collectAsState()
     when (sheet) {
@@ -206,7 +215,7 @@ private fun RedeemSheet(repo: AccessRepository, onDismiss: () -> Unit) {
                 return@Column
             }
             Text("Redeem a code", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-            Text("Enter a code from StudyMate or your institute.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            Text("Enter a code from NiyogNest or your institute.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             Spacer(Modifier.height(Spacing.md))
             OutlinedTextField(
                 value = code,

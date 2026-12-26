@@ -1,5 +1,7 @@
 package org.armorclub.studymate.ui.screens
 
+import org.armorclub.studymate.util.StoreRules
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -159,12 +161,14 @@ fun CourseListScreen(
             }
         }
 
-        SearchField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = "Search courses and lessons",
-            modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm)
-        )
+        if (courses.isNotEmpty()) {
+            SearchField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = "Search courses and lessons",
+                modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm)
+            )
+        }
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -203,7 +207,7 @@ fun CourseListScreen(
                 }
                 val lesson = activeLesson
                 val cId = activeCourseId
-                if (lesson != null && cId != null && searchQuery.isBlank()) {
+                if (lesson != null && cId != null && resumeCourse != null && searchQuery.isBlank()) {
                     item(key = "resume") {
                         SmCard(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xs)) {
                             Text("Continue", style = MaterialTheme.typography.labelMedium, color = AppTheme.colors.textSecondary)
@@ -215,15 +219,13 @@ fun CourseListScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (resumeCourse != null) {
-                                Text(
-                                    resumeCourse.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = AppTheme.colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                resumeCourse.title,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AppTheme.colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Spacer(Modifier.height(Spacing.sm))
                             PrimaryButton("Resume", onClick = { onResumeLessonClick(cId, lesson.id) })
                         }
@@ -243,19 +245,13 @@ fun CourseListScreen(
                     }
                 }
 
-                item(key = "header") {
-                    SectionHeader(if (searchQuery.isBlank()) "Courses" else "Results")
-                }
+                if (courses.isNotEmpty()) {
+                    item(key = "header") {
+                        SectionHeader(if (searchQuery.isBlank()) "Courses" else "Results")
+                    }
 
-                if (filteredCourses.isEmpty()) {
-                    item(key = "empty") {
-                        if (courses.isEmpty()) {
-                            EmptyState(
-                                icon = Icons.Outlined.School,
-                                title = "No courses yet",
-                                body = "Pull down to refresh. Courses appear here once they're published."
-                            )
-                        } else {
+                    if (filteredCourses.isEmpty()) {
+                        item(key = "empty") {
                             EmptyState(
                                 icon = Icons.Outlined.SearchOff,
                                 title = "No matches",
@@ -265,17 +261,17 @@ fun CourseListScreen(
                             )
                         }
                     }
-                }
 
-                items(filteredCourses, key = { it.id }) { course ->
-                    val isApproved = enrollmentRepository.isCourseApproved(course.id, currentUser, course.price)
-                    CourseCard(
-                        course = course,
-                        isApproved = isApproved,
-                        enrollment = enrollments[course.id],
-                        onClick = { onCourseClick(course.id) },
-                        modifier = Modifier.padding(bottom = Spacing.sm)
-                    )
+                    items(filteredCourses, key = { it.id }) { course ->
+                        val isApproved = enrollmentRepository.isCourseApproved(course.id, currentUser, course.price)
+                        CourseCard(
+                            course = course,
+                            isApproved = isApproved,
+                            enrollment = enrollments[course.id],
+                            onClick = { onCourseClick(course.id) },
+                            modifier = Modifier.padding(bottom = Spacing.sm)
+                        )
+                    }
                 }
             }
         }
@@ -357,7 +353,8 @@ private fun CourseCard(
 
 private fun priceLabel(course: Course): String {
     val price = course.price ?: 0.0
-    return if (!course.isPaidCourse || price <= 0.0) "Free" else "৳" + "%,d".format(price.toInt())
+    if (!course.isPaidCourse || price <= 0.0) return "Free"
+    return if (StoreRules.canSell) "৳" + "%,d".format(price.toInt()) else "Members"
 }
 
 private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {

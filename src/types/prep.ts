@@ -1,10 +1,30 @@
+export type PrepCourseKey = string;
+
+export interface PrepCourseMeta {
+  key: string;
+  title: string;
+  short_title: string;
+  hero_title: string;
+  description: string;
+  icon_name: 'book' | 'flame' | 'sparkles' | string;
+  badge_tone: 'primary' | 'warning' | 'neutral' | string;
+  is_crash: boolean;
+  show_in_nav: boolean;
+  is_active: boolean;
+  order_index: number;
+  subject_count: number;
+  lesson_count: number;
+  linked_question_count: number;
+}
+
 export interface PrepSubject {
   id: string;
-  course_key: 'learn' | 'bb-ad-ict';
+  course_key: PrepCourseKey;
   slug: string;
   title_en: string;
   title_bn: string;
   description: string;
+  bank_name?: string | null;
   order_index: number;
   lesson_count: number;
   mcq_count: number;
@@ -33,7 +53,7 @@ export interface PrepLinkedQuestion {
 export interface PrepLessonMeta {
   id: string;
   subject_id: string;
-  course_key: 'learn' | 'bb-ad-ict';
+  course_key: PrepCourseKey;
   title_en: string;
   title_bn: string;
   order_index: number;
@@ -259,10 +279,14 @@ export interface PrepDashboardSummary {
   verifiedMcqsTotal: number;
   writtenTotal: number;
   papersTotal: number;
+  pastPapersTotal?: number;
+  liveMocksTotal?: number;
   vivaTotal: number;
   digestsTotal: number;
+  circularsTotal?: number;
   openCircularsCount: number;
   officialPlansCount: number;
+  courses?: PrepCourseMeta[];
   lessonsRead: number;
   mcqSolved: number;
   mcqCorrect: number;
@@ -289,7 +313,7 @@ export interface PrepGlobalSearchResults {
   lessons: Array<{
     id: string;
     subject_id: string;
-    course_key: 'learn' | 'bb-ad-ict';
+    course_key: PrepCourseKey;
     title_en: string;
     title_bn: string;
     minutes: number;

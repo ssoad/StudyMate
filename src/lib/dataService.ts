@@ -1456,4 +1456,69 @@ export const dataService = {
     }
     return { success: true };
   },
+
+  assignCourseToUser: async (
+    userId: string,
+    courseId: string,
+    adminUserId?: string,
+    adminNotes?: string
+  ): Promise<{ data: CourseEnrollment | null; error: any }> => {
+    const now = new Date().toISOString();
+    const payload: any = {
+      user_id: userId,
+      course_id: courseId,
+      status: 'approved',
+      payment_method: 'Admin Assigned',
+      transaction_id: `ADMIN-${Date.now().toString(36).toUpperCase()}`,
+      sender_number: 'Admin',
+      amount: 0,
+      admin_notes: (adminNotes || '').trim() || 'Assigned directly by admin.',
+      approved_at: now,
+      approved_by: adminUserId || null,
+      updated_at: now,
+    };
+
+    try {
+      if (supabase) {
+        const { data: existing } = await supabase
+          .from('course_enrollments')
+          .select('id, status')
+          .eq('user_id', userId)
+          .eq('course_id', courseId)
+          .maybeSingle();
+
+        let saved: any = null;
+        if (existing?.id) {
+          const { data, error } = await supabase
+            .from('course_enrollments')
+            .update({
+              status: 'approved',
+              admin_notes: payload.admin_notes,
+              approved_at: now,
+              approved_by: adminUserId || null,
+              updated_at: now,
+            })
+            .eq('id', existing.id)
+            .select()
+            .single();
+          if (error) throw error;
+          saved = data;
+        } else {
+          const { data, error } = await supabase
+            .from('course_enrollments')
+            .insert(payload)
+            .select()
+            .single();
+          if (error) throw error;
+          saved = data;
+        }
+
+        return { data: saved as CourseEnrollment, error: null };
+      }
+    } catch (e: any) {
+      console.error('Failed to assign course to user:', e);
+      return { data: null, error: e };
+    }
+    return { data: null, error: null };
+  },
 };

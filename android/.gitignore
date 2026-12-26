@@ -18,3 +18,7 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+
+# Play Store build outputs and raw phone captures
+play-store/*.aab
+play-store/screens/

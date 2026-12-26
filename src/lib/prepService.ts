@@ -1,5 +1,7 @@
 import { supabase } from './supabase';
 import type {
+  PrepCourseKey,
+  PrepCourseMeta,
   PrepDashboardSummary,
   PrepDigest,
   PrepExamAttempt,
@@ -29,8 +31,10 @@ const EMPTY_SUMMARY: PrepDashboardSummary = {
   papersTotal: 0,
   vivaTotal: 0,
   digestsTotal: 0,
+  circularsTotal: 0,
   openCircularsCount: 0,
   officialPlansCount: 0,
+  courses: [],
   lessonsRead: 0,
   mcqSolved: 0,
   mcqCorrect: 0,
@@ -70,9 +74,23 @@ export const prepService = {
   },
 
   // -------------------------------------------------------
-  // Study Library & AD (ICT) Crash Course
+  // Dynamic Prep Catalog & Study Library Tracks
   // -------------------------------------------------------
-  async getSubjects(courseKey?: 'learn' | 'bb-ad-ict'): Promise<PrepSubject[]> {
+  async getCoursesMeta(): Promise<PrepCourseMeta[]> {
+    if (!supabase) return [];
+    try {
+      const { data, error } = await supabase
+        .from('prep_course_summaries')
+        .select('*')
+        .order('order_index', { ascending: true });
+      if (error || !data) return [];
+      return data as PrepCourseMeta[];
+    } catch {
+      return [];
+    }
+  },
+
+  async getSubjects(courseKey?: PrepCourseKey): Promise<PrepSubject[]> {
     if (!supabase) return [];
     let q = supabase.from('prep_subjects').select('*').order('order_index', { ascending: true });
     if (courseKey) q = q.eq('course_key', courseKey);
@@ -81,7 +99,7 @@ export const prepService = {
     return data as PrepSubject[];
   },
 
-  async getLessonsMeta(subjectId?: string, courseKey?: 'learn' | 'bb-ad-ict'): Promise<PrepLessonMeta[]> {
+  async getLessonsMeta(subjectId?: string, courseKey?: PrepCourseKey): Promise<PrepLessonMeta[]> {
     if (!supabase) return [];
     let q = supabase
       .from('prep_lessons')

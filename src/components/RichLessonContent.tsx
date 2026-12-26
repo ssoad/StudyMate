@@ -27,6 +27,15 @@ export interface LessonHeading {
   text: string;
 }
 
+function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+    .trim();
+}
+
 function slugifyHeading(text: string): string {
   const clean = text
     .replace(/[`*_[\]()#]/g, '')
@@ -55,11 +64,19 @@ export function extractLessonHeadings(markdown: string): LessonHeading[] {
       }
       if (inFence) continue;
       if (trimmed.startsWith('### ')) {
-        const text = trimmed.slice(4).trim();
-        headings.push({ id: `sec-${seq++}-${slugifyHeading(text)}`, level: 3, text });
+        const rawText = trimmed.slice(4).trim();
+        headings.push({
+          id: `sec-${seq++}-${slugifyHeading(rawText)}`,
+          level: 3,
+          text: stripInlineMarkdown(rawText),
+        });
       } else if (trimmed.startsWith('## ')) {
-        const text = trimmed.slice(3).trim();
-        headings.push({ id: `sec-${seq++}-${slugifyHeading(text)}`, level: 2, text });
+        const rawText = trimmed.slice(3).trim();
+        headings.push({
+          id: `sec-${seq++}-${slugifyHeading(rawText)}`,
+          level: 2,
+          text: stripInlineMarkdown(rawText),
+        });
       }
     }
   }
@@ -161,7 +178,8 @@ function safeHref(url: string): string | null {
 }
 
 /** Safe inline formatter supporting **bold**, *italic*, `code`, and [link](url). */
-export function renderInline(text: string): React.ReactNode[] {
+export function renderInline(text: string, depth = 0): React.ReactNode[] {
+  if (depth > 2) return [text];
   const nodes: React.ReactNode[] = [];
   const tokenRe = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
   let last = 0;
@@ -176,13 +194,13 @@ export function renderInline(text: string): React.ReactNode[] {
     if (tok.startsWith('**') && tok.endsWith('**')) {
       nodes.push(
         <strong key={k++} className="font-semibold text-[var(--text-main)]">
-          {tok.slice(2, -2)}
+          {renderInline(tok.slice(2, -2), depth + 1)}
         </strong>
       );
     } else if (tok.startsWith('*') && tok.endsWith('*')) {
       nodes.push(
         <em key={k++} className="italic">
-          {tok.slice(1, -1)}
+          {renderInline(tok.slice(1, -1), depth + 1)}
         </em>
       );
     } else if (tok.startsWith('`') && tok.endsWith('`')) {

@@ -192,10 +192,10 @@ class PlayerManager private constructor(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "StudyMate Video Playback",
+                "NiyogNest Video Playback",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Media controls and playback status for StudyMate course lectures"
+                description = "Media controls and playback status for NiyogNest course lectures"
                 setShowBadge(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
@@ -225,7 +225,7 @@ class PlayerManager private constructor(context: Context) {
         )
             .setMediaDescriptionAdapter(object : PlayerNotificationManager.MediaDescriptionAdapter {
                 override fun getCurrentContentTitle(player: Player): CharSequence {
-                    return _activeLesson.value?.title ?: "StudyMate Video Lecture"
+                    return _activeLesson.value?.title ?: "NiyogNest Video Lecture"
                 }
 
                 override fun createCurrentContentIntent(player: Player): PendingIntent? {

@@ -43,7 +43,7 @@ function LeaderboardContent() {
   if (topThree[2]) podiumOrder.push({ ...topThree[2], rank: 3 });
 
   return (
-    <div className="flex flex-col gap-6 sm:gap-8 animate-fade-in pb-12 max-w-5xl mx-auto">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-fade-in pb-12 w-full">
       {/* HEADER BANNER */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 sm:p-7 rounded-3xl border border-[var(--border)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--surface-hover)] shadow-sm">
         <div className="space-y-1">
