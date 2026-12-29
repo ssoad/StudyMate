@@ -59,6 +59,10 @@ import org.armorclub.studymate.ui.components.PrimaryButton
 import org.armorclub.studymate.ui.components.SearchField
 import org.armorclub.studymate.ui.components.SecondaryButton
 import org.armorclub.studymate.ui.components.SmCard
+import org.armorclub.studymate.ui.components.GovDisclaimerCard
+import org.armorclub.studymate.ui.components.OfficialSourcesDialog
+import org.armorclub.studymate.ui.components.SourceLink
+import org.armorclub.studymate.ui.components.openUrl
 import org.armorclub.studymate.ui.theme.AppTheme
 import org.armorclub.studymate.ui.theme.Radius
 import org.armorclub.studymate.ui.theme.Spacing
@@ -142,6 +146,7 @@ fun PrepCircularsSection(
     var sector by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PrepJobCircular?>(null) }
+    var showSources by remember { mutableStateOf(false) }
 
     val accessLevel = rememberAccessLevel()
     LaunchedEffect(accessLevel) {
@@ -197,6 +202,7 @@ fun PrepCircularsSection(
                 contentPadding = PaddingValues(Spacing.gutter),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
+                item(key = "gov-disclaimer") { GovDisclaimerCard(onShowSources = { showSources = true }) }
                 items(filtered, key = { it.slug }) { item ->
                     SmCard(onClick = { selected = item }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -220,6 +226,8 @@ fun PrepCircularsSection(
             }
         }
     }
+
+    if (showSources) OfficialSourcesDialog(onDismiss = { showSources = false })
 
     selected?.let { circ ->
         AlertDialog(
@@ -261,6 +269,30 @@ fun PrepCircularsSection(
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(applyUrl)))
                             })
                         }
+                    }
+                    val sourceLinks = buildList {
+                        circ.pdfFiles.forEach { pf ->
+                            val src = pf.source.ifBlank { if (pf.isLocal) "" else pf.url }
+                            if (src.startsWith("http")) add(pf.label.ifBlank { "Official notice" } to src)
+                        }
+                        circ.applyInfo.url?.takeIf { it.startsWith("http") }?.let { add("Official application portal" to it) }
+                    }.distinctBy { it.second }
+                    item {
+                        Hairline()
+                        Spacer(Modifier.height(6.dp))
+                        Text("Official source", style = MaterialTheme.typography.labelMedium, color = c.primary)
+                        Spacer(Modifier.height(2.dp))
+                        if (sourceLinks.isEmpty()) {
+                            Text("Check this circular on the recruiting organisation's official website.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                        }
+                    }
+                    items(sourceLinks) { (label, url) -> SourceLink(label, url) { openUrl(context, url) } }
+                    item {
+                        Text(
+                            "NiyogNest is not a government app and isn't affiliated with ${circ.orgName.ifBlank { "the recruiting organisation" }}. Confirm every detail in the official notice before applying.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.textMuted
+                        )
                     }
                     item {
                         Hairline()

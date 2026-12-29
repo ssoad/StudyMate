@@ -1,5 +1,14 @@
 package org.armorclub.studymate.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import org.armorclub.studymate.ui.components.BrandHeroCard
+import org.armorclub.studymate.ui.components.HueIconTile
+import org.armorclub.studymate.ui.components.TileHue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -101,61 +110,69 @@ fun PrepHomeBanner(
                 ?: day?.subject?.ifBlank { day.module }
                 ?: "Continue your daily schedule"
             val pct = if (totalDaysCount > 0) doneDaysCount.toFloat() / totalDaysCount.toFloat() else 0f
-            SmCard(onClick = onOpenStudyPlans) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Badge("TODAY", BadgeTone.Accent)
-                        if (day != null) {
-                            val sitText = if (totalSittings > 0) "Day ${day.day} · Sitting $nextSittingN of $totalSittings" else "Day ${day.day}"
-                            Text(sitText, style = MaterialTheme.typography.labelMedium, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    FilterPill("Continue", selected = true, onClick = onOpenStudyPlans)
+            BrandHeroCard(onClick = onOpenStudyPlans) {
+                val sitText = when {
+                    day == null -> "Today"
+                    totalSittings > 0 -> "Today · Day ${day.day} · Sitting $nextSittingN of $totalSittings"
+                    else -> "Today · Day ${day.day}"
                 }
+                Text(sitText, style = MaterialTheme.typography.labelMedium, color = c.onBrand.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
-                Text(plan.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(nextSitTitle, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (totalDaysCount > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    ProgressTrack(pct)
+                Text(plan.title, style = MaterialTheme.typography.headlineSmall, color = c.onBrand, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
+                Text(nextSitTitle, style = MaterialTheme.typography.bodyMedium, color = c.onBrand.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(Spacing.md))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (totalDaysCount > 0) {
+                        Column(Modifier.weight(1f).padding(end = Spacing.md)) {
+                            HeroProgress(pct)
+                            Spacer(Modifier.height(4.dp))
+                            Text("${(pct * 100).toInt()}% complete · $doneDaysCount of $totalDaysCount days", style = MaterialTheme.typography.labelSmall, color = c.onBrand.copy(alpha = 0.8f))
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    HeroPill("Continue")
                 }
             }
         } else {
-            SmCard(onClick = onOpenStudyPlans) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Icon(Icons.Outlined.PlayArrow, null, tint = c.primary, modifier = Modifier.size(24.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Pick Your Study Plan", style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
-                        val planSub = if ((s?.officialPlansCount ?: 0) > 0) "${s?.officialPlansCount} daily roadmaps (Bank, BPSC, BUET, Govt)" else "Guided daily study roadmaps"
-                        Text(planSub, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                    }
-                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = c.primary, modifier = Modifier.size(18.dp))
-                }
+            BrandHeroCard(onClick = onOpenStudyPlans) {
+                Text("Start here", style = MaterialTheme.typography.labelMedium, color = c.onBrand.copy(alpha = 0.8f))
+                Spacer(Modifier.height(6.dp))
+                Text("Pick your study plan", style = MaterialTheme.typography.headlineSmall, color = c.onBrand)
+                Spacer(Modifier.height(2.dp))
+                val planSub = if ((s?.officialPlansCount ?: 0) > 0) "${s?.officialPlansCount} daily roadmaps for Bank, BPSC, BUET and Govt jobs" else "Guided daily study roadmaps"
+                Text(planSub, style = MaterialTheme.typography.bodyMedium, color = c.onBrand.copy(alpha = 0.85f), modifier = Modifier.fillMaxWidth(0.85f))
+                Spacer(Modifier.height(Spacing.md))
+                HeroPill("Browse plans")
             }
         }
 
         // 1. Personal Accuracy & Progress Strip (matching ARBS 4-metric bar)
         SmCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Your Study Metrics", style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+                Text("Your progress", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
                 s?.openCircularsCount?.takeIf { it > 0 }?.let { open ->
-                    Badge("$open Open Jobs", BadgeTone.Success)
+                    Badge("$open open jobs", BadgeTone.Success)
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                StatChip("Accuracy", accuracy, Modifier.weight(1f))
-                StatChip("Answered", "${s?.mcqSolved ?: 0}", Modifier.weight(1f))
+            Spacer(Modifier.height(Spacing.sm))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val lessonsTotText = if ((s?.lessonsTotal ?: 0) > 0) "/${s?.lessonsTotal}" else ""
                 val vivaTotText = if ((s?.vivaTotal ?: 0) > 0) "/${s?.vivaTotal}" else ""
-                StatChip("Read", "${s?.lessonsRead ?: 0}$lessonsTotText", Modifier.weight(1f))
-                StatChip("Viva", "${s?.vivaMastered ?: 0}$vivaTotText", Modifier.weight(1f))
+                StatChip("Accuracy", accuracy, Modifier.weight(1f))
+                StatDivider()
+                StatChip("Answered", "${s?.mcqSolved ?: 0}", Modifier.weight(1f))
+                StatDivider()
+                StatChip("Read", "${s?.lessonsRead ?: 0}", Modifier.weight(1f), suffix = lessonsTotText)
+                StatDivider()
+                StatChip("Viva", "${s?.vivaMastered ?: 0}", Modifier.weight(1f), suffix = vivaTotText)
             }
         }
 
         // 2. "Start studying" 2-column grid + Full-width Speed Drill CTA
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Start studying", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            Text("Start studying", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
             FilterPill("Syllabus", false, { onOpenLibrary("syllabus") })
         }
 
@@ -177,10 +194,10 @@ fun PrepHomeBanner(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            studyItems.chunked(2).forEach { pair ->
+            studyItems.chunked(2).forEachIndexed { row, pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    pair.forEach { (title, subtitle, iconAction) ->
-                        StartStudyingCard(title, subtitle, iconAction.first, Modifier.weight(1f), iconAction.second)
+                    pair.forEachIndexed { col, (title, subtitle, iconAction) ->
+                        StartStudyingCard(title, subtitle, iconAction.first, TileHue.at(row * 2 + col), Modifier.weight(1f), iconAction.second)
                     }
                     if (pair.size == 1) {
                         Spacer(Modifier.weight(1f))
@@ -192,9 +209,9 @@ fun PrepHomeBanner(
         // Full-width Speed Drill highlight
         SmCard(onClick = { onOpenPracticeTab("speed") }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Icon(Icons.Outlined.Speed, null, tint = c.primary, modifier = Modifier.size(28.dp))
+                HueIconTile(Icons.Outlined.Speed, TileHue.Amber, size = 44.dp)
                 Column(Modifier.weight(1f)) {
-                    Text("Maths & Rapid Speed Drill", style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+                    Text("Maths & Rapid Speed Drill", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
                     Text("20 questions in 20 min · 60s target per question", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                 }
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = c.primary, modifier = Modifier.size(18.dp))
@@ -207,12 +224,13 @@ fun PrepHomeBanner(
             SmCard(onClick = { onOpenResourcesSection("circulars") }) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Outlined.WorkOutline, null, tint = c.success, modifier = Modifier.size(18.dp))
-                        Text("Open Job Circulars (${s?.openCircularsCount ?: openCircs.size})", style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+                        HueIconTile(Icons.Outlined.WorkOutline, TileHue.Emerald, size = 32.dp)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Open job circulars (${s?.openCircularsCount ?: openCircs.size})", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
                     }
                     Text("See all", style = MaterialTheme.typography.labelMedium, color = c.primary)
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Spacing.xs))
                 openCircs.take(3).forEach { job ->
                     Text(
                         "• ${job.orgName}: ${job.title}",
@@ -228,11 +246,44 @@ fun PrepHomeBanner(
 }
 
 @Composable
-private fun StatChip(label: String, value: String, modifier: Modifier = Modifier) {
+private fun StatChip(label: String, value: String, modifier: Modifier = Modifier, suffix: String = "") {
     val c = AppTheme.colors
     Column(modifier.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = c.primary)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 1)
+            if (suffix.isNotEmpty()) {
+                Text(suffix, style = MaterialTheme.typography.labelSmall, color = c.textMuted, maxLines = 1, modifier = Modifier.padding(bottom = 3.dp))
+            }
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Box(Modifier.width(1.dp).height(28.dp).background(AppTheme.colors.divider))
+}
+
+/** Thin white progress bar for use on the brand gradient. */
+@Composable
+private fun HeroProgress(progress: Float) {
+    val p = progress.coerceIn(0f, 1f)
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.25f))) {
+        if (p > 0f) Box(Modifier.fillMaxWidth(p).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White))
+    }
+}
+
+/** White pill with a forward arrow, for the hero card's action. */
+@Composable
+private fun HeroPill(text: String) {
+    val c = AppTheme.colors
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = c.brandStart)
+        Spacer(Modifier.width(6.dp))
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = c.brandStart, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -241,14 +292,16 @@ private fun StartStudyingCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
+    hue: TileHue,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val c = AppTheme.colors
-    SmCard(onClick = onClick, modifier = modifier, padding = 12.dp) {
-        Icon(icon, null, tint = c.primary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    SmCard(onClick = onClick, modifier = modifier, padding = 14.dp) {
+        HueIconTile(icon, hue, size = 40.dp)
+        Spacer(Modifier.height(Spacing.sm))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(2.dp))
+        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

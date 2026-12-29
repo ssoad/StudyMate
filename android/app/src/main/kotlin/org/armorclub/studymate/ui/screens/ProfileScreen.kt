@@ -86,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -768,13 +769,14 @@ private fun SignInContent(authRepository: AuthRepository) {
                     painter = painterResource(id = R.drawable.ic_studymate_logo),
                     contentDescription = null,
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(72.dp)
+                        .shadow(18.dp, RoundedCornerShape(Radius.card), ambientColor = AppTheme.colors.brandStart.copy(alpha = 0.35f), spotColor = AppTheme.colors.brandStart.copy(alpha = 0.5f))
                         .clip(RoundedCornerShape(Radius.card))
                 )
                 Spacer(Modifier.height(Spacing.lg))
                 Text(
                     if (isSignUp) "Create your account" else "Welcome back",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = AppTheme.colors.textPrimary,
                     textAlign = TextAlign.Center
                 )

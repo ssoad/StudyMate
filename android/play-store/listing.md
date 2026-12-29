@@ -7,6 +7,8 @@ NiyogNest
 Bank, BPSC & govt job exam prep: MCQ bank, mock tests, study plans and circulars.
 
 ## Full description (4000 max)
+IMPORTANT: NiyogNest is an independent study app. It is NOT a government app and is not affiliated with, endorsed by or acting for any government body, ministry, commission or recruiting organisation in Bangladesh.
+
 NiyogNest helps you prepare for job exams in Bangladesh: bank officer (IT and general), BPSC, AD (ICT), Petrobangla and other government recruitment exams.
 
 PRACTICE
@@ -25,8 +27,19 @@ STUDY
 • Video lessons with notes and PDF files
 
 STAY UP TO DATE
-• Job circulars from first notice to final result: application window, admit card, exam and viva dates, with the official notice PDFs
+• Job circulars from first notice to final result: application window, admit card, exam and viva dates
+• Every circular links to its original official notice and the organisation's official application portal
 • Daily news digests for current-affairs preparation
+
+OFFICIAL SOURCES
+Job circulars and exam information in the app are taken from the recruiting organisations' official notices. Always check the official source before you apply:
+• Government job applications (Teletalk): https://alljobs.teletalk.com.bd
+• Bangladesh Public Service Commission (BPSC): https://bpsc.gov.bd
+• Bangladesh Bank e-recruitment: https://erecruitment.bb.org.bd
+• Bangladesh Bank: https://www.bb.org.bd
+• Petrobangla: https://petrobangla.org.bd
+• Bangladesh National Portal: https://bangladesh.gov.bd
+In the app, open Settings > Disclaimer and official sources, or tap "Official source" on any circular.
 
 YOUR PROGRESS, EVERYWHERE
 • One account for the app and the website, so your progress stays in sync

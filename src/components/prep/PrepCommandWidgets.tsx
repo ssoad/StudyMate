@@ -167,11 +167,11 @@ export function PrepCommandLaunchpad({ summary }: { summary: PrepDashboardSummar
           <Link
             key={card.title}
             to={card.to}
-            className="p-4 sm:p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] transition-all shadow-xs flex flex-col justify-between gap-3 group"
+            className="p-4 sm:p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] hover:-translate-y-0.5 active:scale-[0.98] transition-all flex flex-col justify-between gap-3 group"
           >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${card.tint}`}>
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.tint}`}>
                   {card.icon}
                 </div>
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-muted)]">
@@ -201,7 +201,7 @@ export function PrepCommandLaunchpad({ summary }: { summary: PrepDashboardSummar
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/14 text-amber-500 flex items-center justify-center shrink-0">
               <Zap size={19} />
             </div>
             <div>

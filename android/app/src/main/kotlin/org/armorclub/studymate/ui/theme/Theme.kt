@@ -30,13 +30,13 @@ object Spacing {
     val gutter: Dp = 16.dp
 }
 
-/** Corner radii: 10 for controls, 14 for cards, 20 for sheets. */
+/** Corner radii: 12 for controls, 18 for cards, 24 for sheets and hero cards. */
 @Immutable
 object Radius {
     val xs: Dp = 6.dp
-    val control: Dp = 10.dp
-    val card: Dp = 14.dp
-    val sheet: Dp = 20.dp
+    val control: Dp = 12.dp
+    val card: Dp = 18.dp
+    val sheet: Dp = 24.dp
 }
 
 val StudyMateShapes = Shapes(

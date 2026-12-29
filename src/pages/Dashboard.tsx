@@ -181,13 +181,13 @@ export function Dashboard() {
   return (
     <div className="flex flex-col gap-6 sm:gap-8 animate-fade-in pb-12 w-full">
       {/* 1. WELCOME & ACTION BAR */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-7 rounded-3xl border border-[var(--border)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--surface-hover)] shadow-sm">
-        <div className="space-y-1">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-5 sm:p-7 rounded-3xl border border-[var(--border)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--surface-hover)] shadow-[var(--shadow-sm)]">
+        <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] text-xs font-bold tracking-wide uppercase">
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] text-xs font-bold tracking-wide uppercase whitespace-nowrap">
               {currentDateFormatted}
             </span>
-            <span className="flex items-center gap-1 text-xs font-semibold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+            <span className="flex items-center gap-1 text-xs font-semibold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 whitespace-nowrap">
               <Flame size={13} className="text-amber-500" />
               <span>3-Day Streak</span>
             </span>
@@ -460,7 +460,7 @@ export function Dashboard() {
                 ? `/study-plan/${planInfo?.id}/day/${nextTopic.day}?sitting=${nextSit.n}`
                 : `/study-plan/${planInfo?.id}/day/${nextTopic.day}`;
               return (
-                <div className="p-5 sm:p-6 rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--primary)]/8 via-[var(--surface)] to-[var(--surface)] shadow-xs space-y-4 hover:border-[var(--primary)] transition-all">
+                <div className="hero-card p-5 sm:p-6 space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3.5 min-w-0">
                       <button
@@ -478,8 +478,8 @@ export function Dashboard() {
 
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--primary)] text-white">
-                            TODAY · Day {nextTopic.day}
+                          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/20 text-white">
+                            Today · Day {nextTopic.day}
                           </span>
                           {nextSit && (
                             <span className="text-[11px] font-semibold text-[var(--primary)]">
@@ -487,7 +487,7 @@ export function Dashboard() {
                             </span>
                           )}
                           {daysLeft !== null && daysLeft >= 0 && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white">
                               Exam in {daysLeft}d
                             </span>
                           )}

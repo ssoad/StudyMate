@@ -6,9 +6,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * StudyMate design tokens — "clean & minimal".
+ * NiyogNest design tokens — "polished depth".
  *
- * One neutral ramp (zinc), one accent (indigo-blue), status colors used only for status.
+ * Cool slate neutrals, an indigo→violet brand gradient used for hero surfaces and the
+ * main action, soft layered cards, and a small set of tile hues for feature icons.
+ * Status colors are used only for status.
  * The same values live in the web app's `src/index.css` (@theme) — keep them in sync.
  *
  * Field names predate the redesign and are kept so every screen reads from one place;
@@ -53,40 +55,47 @@ data class StudyMateColors(
     val cardGradientStart: Color,
     val cardGradientEnd: Color,
     val playerOverlay: Color,
-    val thumbnailPlaceholder: Color
+    val thumbnailPlaceholder: Color,
+    // Brand gradient (hero cards, primary button) and soft card shadow
+    val brandStart: Color,
+    val brandEnd: Color,
+    val onBrand: Color,
+    val cardShadow: Color
 )
 
 object Palette {
-    // Neutral (zinc)
+    // Neutral (cool slate)
     val N0 = Color(0xFFFFFFFF)
-    val N25 = Color(0xFFFAFAFA)
-    val N50 = Color(0xFFF4F4F5)
-    val N100 = Color(0xFFEDEDF0)
-    val N200 = Color(0xFFE7E7EA)
-    val N300 = Color(0xFFD4D4D8)
-    val N400 = Color(0xFFA1A1AA)
-    val N500 = Color(0xFF71717A)
-    val N600 = Color(0xFF52525B)
-    val N700 = Color(0xFF3F3F46)
-    val N750 = Color(0xFF2E2E34)
-    val N800 = Color(0xFF26262B)
-    val N850 = Color(0xFF1C1C20)
-    val N900 = Color(0xFF131316)
-    val N950 = Color(0xFF09090B)
+    val N25 = Color(0xFFF6F7FB)
+    val N50 = Color(0xFFF0F2F7)
+    val N100 = Color(0xFFEBEDF3)
+    val N200 = Color(0xFFE3E6EE)
+    val N300 = Color(0xFFCDD1DC)
+    val N400 = Color(0xFF969BAE)
+    val N500 = Color(0xFF6B7186)
+    val N600 = Color(0xFF4B5064)
+    val N700 = Color(0xFF353A4B)
+    val N750 = Color(0xFF2A2E3C)
+    val N800 = Color(0xFF222633)
+    val N850 = Color(0xFF1A1D28)
+    val N900 = Color(0xFF13151E)
+    val N950 = Color(0xFF0B0C12)
 
-    // Accent (indigo-blue)
-    val Accent = Color(0xFF4F5BD5)
-    val AccentDark = Color(0xFF8B93F8)
-    val AccentTintLight = Color(0xFFEEF0FB)
-    val AccentTextLight = Color(0xFF3A44B0)
-    val AccentTintDark = Color(0xFF1B1C2B)
-    val AccentTextDark = Color(0xFFC3C7FB)
+    // Brand (indigo → violet)
+    val Accent = Color(0xFF4F46E5)
+    val AccentDark = Color(0xFF8E8CFB)
+    val AccentTintLight = Color(0xFFEEEEFF)
+    val AccentTextLight = Color(0xFF3730A3)
+    val AccentTintDark = Color(0xFF1F1E3D)
+    val AccentTextDark = Color(0xFFCBCAFE)
+    val BrandStart = Color(0xFF4F46E5)
+    val BrandEnd = Color(0xFF8B3DF0)
 
     // Status
     val Green = Color(0xFF16A34A)
-    val GreenDark = Color(0xFF22C55E)
+    val GreenDark = Color(0xFF34D399)
     val Amber = Color(0xFFD97706)
-    val AmberDark = Color(0xFFF59E0B)
+    val AmberDark = Color(0xFFFBBF24)
     val Red = Color(0xFFDC2626)
     val RedDark = Color(0xFFF87171)
 }
@@ -100,7 +109,7 @@ val LightColors = StudyMateColors(
     cardBackground = Palette.N0,
     cardBorder = Palette.N200,
     divider = Palette.N100,
-    textPrimary = Color(0xFF18181B),
+    textPrimary = Color(0xFF10131F),
     textSecondary = Palette.N500,
     textMuted = Palette.N400,
     primary = Palette.Accent,
@@ -124,7 +133,11 @@ val LightColors = StudyMateColors(
     cardGradientStart = Palette.N0,
     cardGradientEnd = Palette.N0,
     playerOverlay = Color(0xCC000000),
-    thumbnailPlaceholder = Palette.N100
+    thumbnailPlaceholder = Palette.N100,
+    brandStart = Palette.BrandStart,
+    brandEnd = Palette.BrandEnd,
+    onBrand = Palette.N0,
+    cardShadow = Color(0xFF1B2040)
 )
 
 /** Soft dark (default dark). */
@@ -161,14 +174,18 @@ val DarkColors = StudyMateColors(
     cardGradientStart = Palette.N900,
     cardGradientEnd = Palette.N900,
     playerOverlay = Color(0xCC000000),
-    thumbnailPlaceholder = Palette.N850
+    thumbnailPlaceholder = Palette.N850,
+    brandStart = Color(0xFF5B52F0),
+    brandEnd = Color(0xFF8B45F0),
+    onBrand = Palette.N0,
+    cardShadow = Color(0xFF000000)
 )
 
 /** Pure-black variant for OLED screens. Same tokens, canvas at #000. */
 val AmoledDarkColors = DarkColors.copy(
     background = Color(0xFF000000),
-    surface = Color(0xFF0C0C0E),
-    cardBackground = Color(0xFF0C0C0E),
+    surface = Color(0xFF0B0C11),
+    cardBackground = Color(0xFF0B0C11),
     surfaceElevated = Palette.N900,
     surfaceVariant = Palette.N900,
     chipBackground = Palette.N900,
@@ -176,9 +193,9 @@ val AmoledDarkColors = DarkColors.copy(
     cardBorder = Palette.N850,
     bottomNavBackground = Color(0xFF000000),
     topAppBarBackground = Color(0xFF000000),
-    drawerBackground = Color(0xFF0C0C0E),
-    cardGradientStart = Color(0xFF0C0C0E),
-    cardGradientEnd = Color(0xFF0C0C0E),
+    drawerBackground = Color(0xFF0B0C11),
+    cardGradientStart = Color(0xFF0B0C11),
+    cardGradientEnd = Color(0xFF0B0C11),
     thumbnailPlaceholder = Palette.N900
 )
 

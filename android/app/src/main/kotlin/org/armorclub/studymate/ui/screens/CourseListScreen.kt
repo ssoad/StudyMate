@@ -190,7 +190,7 @@ fun CourseListScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.xl)
+                contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xl)
             ) {
                 if (prepRepository != null && searchQuery.isBlank()) {
                     item(key = "prep-banner") {

@@ -103,6 +103,7 @@ import org.armorclub.studymate.ui.components.rememberCanUse
 import org.armorclub.studymate.ui.screens.CourseListScreen
 import org.armorclub.studymate.ui.screens.PracticeHubScreen
 import org.armorclub.studymate.ui.screens.PrepLibraryScreen
+import org.armorclub.studymate.ui.screens.SignInRequiredScreen
 import org.armorclub.studymate.ui.screens.ProfileScreen
 import org.armorclub.studymate.ui.screens.QuizLaunchPayload
 import org.armorclub.studymate.ui.screens.ResourcesScreen
@@ -205,6 +206,7 @@ internal fun MainShell(
                 }
             }
         ) { innerPadding ->
+            val signedInUser by authRepository.currentUser.collectAsState()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -232,13 +234,29 @@ internal fun MainShell(
                             onOpenStudyPlans = onOpenStudyPlans,
                             onOpenResourcesSection = { sec -> resourceSection = sec; tab = Tab.Resources }
                         )
-                        Tab.Library -> PrepLibraryScreen(
+                        Tab.Library -> if (signedInUser == null) SignInRequiredScreen(
+                            title = "Library",
+                            subtitle = "Lessons, syllabus and notes",
+                            icon = Icons.Outlined.MenuBook,
+                            heading = "Sign in to open the Library",
+                            body = "Lessons, the full syllabus and your reading progress are kept with your account.",
+                            onOpenDrawer = openDrawer,
+                            onSignIn = { tab = Tab.Account }
+                        ) else PrepLibraryScreen(
                             prepRepository = prepRepository,
                             initialTrack = libraryTrack,
                             onOpenDrawer = openDrawer,
                             onOpenPracticeForSubject = { subj -> practiceSubject = subj; practiceTab = "bank"; tab = Tab.Practice }
                         )
-                        Tab.Practice -> PracticeHubScreen(
+                        Tab.Practice -> if (signedInUser == null) SignInRequiredScreen(
+                            title = "Practice Hub",
+                            subtitle = "Question bank, past papers and timed drills",
+                            icon = Icons.Outlined.Quiz,
+                            heading = "Sign in to start practising",
+                            body = "The MCQ bank, past papers and mock tests need an account, so your scores and mistakes are saved.",
+                            onOpenDrawer = openDrawer,
+                            onSignIn = { tab = Tab.Account }
+                        ) else PracticeHubScreen(
                             prepRepository = prepRepository,
                             initialTab = practiceTab,
                             initialSubject = practiceSubject,

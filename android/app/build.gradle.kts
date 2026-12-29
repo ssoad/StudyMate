@@ -13,8 +13,8 @@ android {
     applicationId = "org.armorclub.studymate"
     minSdk = 26
     targetSdk = 36
-    versionCode = 9
-    versionName = "1.1.7"
+    versionCode = 10
+    versionName = "1.1.8"
     // Google Play build: ./gradlew :app:bundleRelease -Pplay=true
     // Play doesn't allow selling digital content outside Play Billing, so that build has no
     // payment forms, prices, plan sheets or redeem codes. The website APK keeps them.

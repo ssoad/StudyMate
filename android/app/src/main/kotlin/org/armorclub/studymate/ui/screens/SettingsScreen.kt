@@ -12,6 +12,7 @@ import org.armorclub.studymate.ui.components.RowTint
 import org.armorclub.studymate.ui.components.SegmentedChoice
 import org.armorclub.studymate.ui.components.SettingsGroup
 import org.armorclub.studymate.ui.components.SettingsRow
+import org.armorclub.studymate.ui.components.OfficialSourcesDialog
 import androidx.compose.ui.Alignment
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -89,6 +90,7 @@ fun SettingsScreen(
     var clearing by remember { mutableStateOf(false) }
 
     var showDeveloper by rememberSaveable { mutableStateOf(BuildConfig.DEBUG) }
+    var showSources by rememberSaveable { mutableStateOf(false) }
     var serverUrl by rememberSaveable { mutableStateOf(courseRepository.getBaseUrl()) }
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -249,7 +251,17 @@ fun SettingsScreen(
                         divider = true,
                         onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BundledCourses.FALLBACK_WEB_URL))) } }
                     )
+                    SettingsRow(
+                        title = "Disclaimer and official sources",
+                        subtitle = "Not a government app",
+                        icon = Icons.Outlined.Info,
+                        tint = RowTint.Neutral,
+                        showChevron = true,
+                        divider = true,
+                        onClick = { showSources = true }
+                    )
                 }
+                if (showSources) OfficialSourcesDialog(onDismiss = { showSources = false })
             }
         }
     }
