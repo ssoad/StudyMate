@@ -288,7 +288,7 @@ export function Features() {
   const [config, setConfig] = useState<SiteMarketingConfig>(DEFAULT_MARKETING_CONFIG);
 
   useEffect(() => {
-    document.title = 'Features | StudyMate';
+    document.title = 'Features | NiyogNest';
     pricingService.getPublicData().then(({ config: cfg }) => setConfig(cfg));
   }, []);
 

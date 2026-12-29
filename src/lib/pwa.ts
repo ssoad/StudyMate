@@ -25,7 +25,7 @@ export function registerServiceWorker() {
 
     window.addEventListener('appinstalled', () => {
       deferredPrompt = null;
-      console.log('[PWA] StudyMate installed successfully');
+      console.log('[PWA] NiyogNest installed successfully');
       window.dispatchEvent(new Event('pwa-installed'));
     });
   }

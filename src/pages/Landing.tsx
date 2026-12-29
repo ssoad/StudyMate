@@ -110,7 +110,7 @@ export function Landing() {
   const [previewTab, setPreviewTab] = useState<'plan' | 'practice' | 'library'>('plan');
 
   useEffect(() => {
-    document.title = 'StudyMate | Structured Exam Preparation for IT, Bank & Govt Jobs';
+    document.title = 'NiyogNest | Structured Exam Preparation for IT, Bank & Govt Jobs';
     pricingService.getPublicData().then(({ plans: loadedPlans, config: loadedConfig }) => {
       setPlans(loadedPlans);
       setConfig(loadedConfig);
@@ -252,7 +252,7 @@ export function Landing() {
                         </span>
                       </div>
 
-                      {/* Mini 4x2 Sitting Tiles matching real StudyMate Hub */}
+                      {/* Mini 4x2 Sitting Tiles matching real NiyogNest Hub */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {[
                           { n: 'S1', name: 'Normalization', type: 'Lesson', cls: 'border-b-2 border-b-[var(--primary)]', done: true },

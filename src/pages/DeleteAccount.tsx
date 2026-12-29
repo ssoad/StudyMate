@@ -59,7 +59,7 @@ export function DeleteAccount() {
       <header className="space-y-2">
         <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-main)]">Delete your account</h1>
         <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-          This permanently deletes your NiyogNest / StudyMate account and everything in it: your profile,
+          This permanently deletes your NiyogNest account (formerly StudyMate) and everything in it: your profile,
           course and study progress, test results, notes, study plans, forum posts, uploaded files,
           subscriptions and payment requests. It can’t be undone.
         </p>

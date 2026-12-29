@@ -317,7 +317,7 @@ export function Navbar() {
             </div>
             {!isCollapsed && (
               <h2 className="text-base font-bold text-[var(--text-main)] font-[var(--font-heading)] truncate">
-                StudyMate
+                NiyogNest
               </h2>
             )}
           </div>
@@ -425,7 +425,7 @@ export function Navbar() {
               type="button"
               onClick={openInstall}
               className={`w-full py-2 px-2.5 mb-1.5 rounded-[var(--radius-md)] text-xs font-semibold border border-[var(--border)] text-[var(--text-main)] hover:bg-[var(--surface-hover)] transition-colors flex items-center ${isCollapsed ? 'justify-center' : 'justify-start'}`}
-              title="Get the StudyMate app"
+              title="Get the NiyogNest app"
             >
               <div className="flex items-center gap-2 overflow-hidden">
                 <Download size={15} className="shrink-0" />
@@ -493,9 +493,9 @@ export function Navbar() {
       {/* MOBILE TOP HEADER (Suppressed inside classroom player) */}
       {!isPlayerPage && (
         <header className="mobile-header">
-          <Link to="/" className="mobile-logo" aria-label="StudyMate home">
+          <Link to="/" className="mobile-logo" aria-label="NiyogNest home">
             <span className="mobile-logo-mark">S</span>
-            <span className="mobile-logo-text">StudyMate</span>
+            <span className="mobile-logo-text">NiyogNest</span>
           </Link>
           <div className="mobile-header-actions">
             <button type="button" onClick={openSearch} className="mobile-icon-btn" aria-label="Search">

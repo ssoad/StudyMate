@@ -289,7 +289,7 @@ function PaymentMethodDialog({
           </div>
 
           <Field label="Account name (optional)">
-            <input className="input" value={form.account_name} maxLength={120} placeholder="StudyMate Academy" onChange={(e) => set('account_name', e.target.value)} />
+            <input className="input" value={form.account_name} maxLength={120} placeholder="NiyogNest Academy" onChange={(e) => set('account_name', e.target.value)} />
           </Field>
 
           <Field label="Steps, one per line" hint="{amount} becomes the course fee.">

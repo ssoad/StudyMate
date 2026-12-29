@@ -685,7 +685,7 @@ export function VideoTranscript({
             {editTab === 'raw' && (
               <div className="space-y-3">
                 <div className="p-3 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-[var(--text-muted)] leading-relaxed">
-                  Paste timestamped text, WebVTT, or SRT subtitles. StudyMate will automatically parse timestamps and speech segments:
+                  Paste timestamped text, WebVTT, or SRT subtitles. NiyogNest will automatically parse timestamps and speech segments:
                   <div className="font-mono text-[11px] text-[var(--text-main)] mt-1.5 bg-[var(--surface)] p-2 rounded-lg border border-[var(--border)]">
                     00:00 Welcome to today's lecture<br />
                     01:15 Overview of variables and data types<br />

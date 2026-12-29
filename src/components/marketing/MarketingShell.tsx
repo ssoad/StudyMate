@@ -114,7 +114,7 @@ export function MarketingShell({ config, children }: MarketingShellProps) {
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[var(--primary)] to-indigo-400 text-white shadow-sm">
                 <GraduationCap size={20} />
               </span>
-              <span className="text-base font-bold tracking-tight">StudyMate</span>
+              <span className="text-base font-bold tracking-tight">NiyogNest</span>
             </Link>
 
             <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
@@ -231,7 +231,7 @@ export function MarketingShell({ config, children }: MarketingShellProps) {
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] text-white">
                   <GraduationCap size={17} />
                 </span>
-                <span className="font-bold text-base">StudyMate</span>
+                <span className="font-bold text-base">NiyogNest</span>
               </Link>
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
                 Complete IT, Bank, BPSC & Govt recruitment exam workspace for Bangladesh — daily roadmaps, verified MCQ & written banks, and Android companion app.
@@ -286,7 +286,7 @@ export function MarketingShell({ config, children }: MarketingShellProps) {
           </div>
 
           <div className="mt-10 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[var(--border)] pt-6 text-xs text-[var(--text-muted)]">
-            <p>© {new Date().getFullYear()} StudyMate. Built for focused exam mastery.</p>
+            <p>© {new Date().getFullYear()} NiyogNest. Built for focused exam mastery.</p>
             <div className="flex items-center gap-4">
               <Link to="/features" className="hover:text-[var(--text-main)]">Features</Link>
               <Link to="/pricing" className="hover:text-[var(--text-main)]">Pricing</Link>

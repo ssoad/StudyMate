@@ -34,7 +34,7 @@ export function Login() {
       if (mode === 'signup') {
         const { error } = await supabase.auth.signUp({ email: targetEmail, password });
         if (error) throw error;
-        addToast('Account created. Welcome to StudyMate!', 'success');
+        addToast('Account created. Welcome to NiyogNest!', 'success');
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: targetEmail, password });
         if (error) throw error;
@@ -66,7 +66,7 @@ export function Login() {
           to="/"
           className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
         >
-          <ArrowLeft size={16} /> Back to StudyMate
+          <ArrowLeft size={16} /> Back to NiyogNest
         </Link>
       </header>
 
@@ -171,7 +171,7 @@ export function Login() {
           </div>
 
           <p className="mt-6 text-center text-sm text-[var(--text-muted)]">
-            {mode === 'login' ? 'New to StudyMate?' : 'Already have an account?'}{' '}
+            {mode === 'login' ? 'New to NiyogNest?' : 'Already have an account?'}{' '}
             <button
               type="button"
               onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}

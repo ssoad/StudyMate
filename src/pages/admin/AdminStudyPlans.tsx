@@ -107,7 +107,7 @@ export function AdminStudyPlans() {
                   {r.is_official && <BadgeCheck size={16} className="shrink-0 text-[var(--primary)]" aria-label="Official" />}
                 </Link>
                 <p className="truncate text-xs text-[var(--text-muted)]">
-                  {r.owner?.full_name || r.owner?.email || 'StudyMate'} · {plural(r.days?.[0]?.count ?? 0, 'day')} · {r.members?.[0]?.count ?? 0} following
+                  {r.owner?.full_name || r.owner?.email || 'NiyogNest'} · {plural(r.days?.[0]?.count ?? 0, 'day')} · {r.members?.[0]?.count ?? 0} following
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">

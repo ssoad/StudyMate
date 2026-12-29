@@ -28,7 +28,7 @@ export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
     try {
       const result = await promptInstall();
       if (result === 'accepted') {
-        addToast('StudyMate is being added to your device', 'success');
+        addToast('NiyogNest is being added to your device', 'success');
         onClose();
       }
     } catch {
@@ -49,7 +49,7 @@ export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
           <div className="flex items-center gap-3">
             <img src="/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
             <div>
-              <h3 id="install-title" className="text-base font-semibold">Get the StudyMate app</h3>
+              <h3 id="install-title" className="text-base font-semibold">Get the NiyogNest app</h3>
               <p className="text-xs text-[var(--text-muted)]">
                 {platform === 'android' ? 'For your Android phone' : platform === 'ios' ? 'For your iPhone or iPad' : 'For this computer'}
               </p>
@@ -90,7 +90,7 @@ export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
           </div>
         ) : platform === 'ios' ? (
           <div className="space-y-3 text-sm">
-            <p className="text-[var(--text-muted)]">Add StudyMate to your home screen from Safari:</p>
+            <p className="text-[var(--text-muted)]">Add NiyogNest to your home screen from Safari:</p>
             <ol className="space-y-2">
               <li className="flex items-center gap-2">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--surface-hover)] text-xs font-semibold">1</span>
@@ -112,7 +112,7 @@ export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
               <Monitor size={18} /> {canInstall ? 'Install on this computer' : 'Install not offered by this browser'}
             </button>
             {!canInstall && (
-              <p className="text-xs text-[var(--text-muted)]">Use Chrome or Edge to install StudyMate as a desktop app.</p>
+              <p className="text-xs text-[var(--text-muted)]">Use Chrome or Edge to install NiyogNest as a desktop app.</p>
             )}
             {release && (
               <div className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] p-3">

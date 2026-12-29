@@ -191,7 +191,7 @@ export function QuickSearchModal({ isOpen: isOpenProp, onClose: onCloseProp }: Q
 
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
           {searching && (
-            <div className="text-xs text-[var(--text-muted)] px-2">Searching StudyMate database...</div>
+            <div className="text-xs text-[var(--text-muted)] px-2">Searching NiyogNest...</div>
           )}
 
           {query.trim().length >= 2 && (

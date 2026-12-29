@@ -176,7 +176,7 @@ export function RedeemDialog() {
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-3">
-              <p className="text-sm text-[var(--text-muted)]">Enter a code from StudyMate or your institute to unlock premium.</p>
+              <p className="text-sm text-[var(--text-muted)]">Enter a code from NiyogNest or your institute to unlock premium.</p>
               <input
                 className="input text-center font-mono text-lg uppercase tracking-wider"
                 value={code}

@@ -400,7 +400,7 @@ export function CourseModal({ isOpen, onClose, onSuccess, initialCourse }: Cours
                   <span>YouTube Playlist Integration</span>
                 </div>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Paste a YouTube playlist link or video URL. StudyMate will embed the playlist seamlessly into the student classroom player.
+                  Paste a YouTube playlist link or video URL. NiyogNest will embed the playlist seamlessly into the student classroom player.
                 </p>
                 <div className="relative">
                   <input

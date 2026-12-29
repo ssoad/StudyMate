@@ -36,7 +36,7 @@ export function Privacy() {
         <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-main)]">Privacy Policy</h1>
         <p className="text-sm text-[var(--text-muted)]">Last updated {UPDATED}</p>
         <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-          This policy covers the NiyogNest Android app and the StudyMate website at studymate.armorclub.org.
+          This policy covers the NiyogNest Android app and the NiyogNest website at studymate.armorclub.org.
           Both are the same service for job-exam preparation and share one account. We only collect what
           the service needs to work, and we never sell your data.
         </p>

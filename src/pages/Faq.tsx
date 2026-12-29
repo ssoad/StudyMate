@@ -19,7 +19,7 @@ export function Faq() {
   const accordionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    document.title = 'FAQ & Support | StudyMate';
+    document.title = 'FAQ & Support | NiyogNest';
     pricingService.getPublicData().then(({ config: cfg }) => setConfig(cfg));
   }, []);
 

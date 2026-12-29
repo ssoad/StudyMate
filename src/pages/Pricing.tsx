@@ -48,7 +48,7 @@ export function Pricing() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    document.title = 'Pricing & Plans | StudyMate';
+    document.title = 'Pricing & Plans | NiyogNest';
     Promise.all([
       pricingService.getPublicData(),
       paymentService.listAll(),

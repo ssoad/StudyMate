@@ -281,8 +281,8 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
   faqs: [
     {
       category: 'General',
-      q: 'What exams does StudyMate cover?',
-      a: 'StudyMate includes dedicated roadmaps and question banks for Bangladesh Bank AD (ICT), Bank IT/SO, BPSC Non-Cadre (Assistant Programmer / Maintenance Engineer), BUET-pattern sets, NTRCA ICT, and Govt IT recruitment exams.',
+      q: 'What exams does NiyogNest cover?',
+      a: 'NiyogNest includes dedicated roadmaps and question banks for Bangladesh Bank AD (ICT), Bank IT/SO, BPSC Non-Cadre (Assistant Programmer / Maintenance Engineer), BUET-pattern sets, NTRCA ICT, and Govt IT recruitment exams.',
     },
     {
       category: 'Pricing & Payments',

@@ -574,7 +574,7 @@ export function CoursePlayer() {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: currentLesson.title,
-        artist: course?.instructor_name || 'StudyMate Classroom',
+        artist: course?.instructor_name || 'NiyogNest Classroom',
         album: course?.title || 'Course',
         artwork: [
           { src: course?.thumbnail_url || '/icon-512.png', sizes: '512x512', type: 'image/png' },

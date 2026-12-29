@@ -631,7 +631,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': isApk ? 'application/vnd.android.package-archive' : 'application/json',
       'Content-Length': stat.size,
-      ...(isApk ? { 'Content-Disposition': 'attachment; filename="StudyMate.apk"' } : {}),
+      ...(isApk ? { 'Content-Disposition': 'attachment; filename="NiyogNest.apk"' } : {}),
       // Version info must stay fresh; the APK URL is stable, so revalidate it too.
       'Cache-Control': 'no-cache',
       'Last-Modified': stat.mtime.toUTCString(),

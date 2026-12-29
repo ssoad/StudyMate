@@ -1,7 +1,7 @@
 {
   "id": "studymate-ai-app",
-  "name": "StudyMate",
-  "short_name": "StudyMate",
+  "name": "NiyogNest",
+  "short_name": "NiyogNest",
   "description": "Interactive AI study plans, video courses, exams, and modular learning resources.",
   "start_url": "/?source=pwa",
   "scope": "/",
